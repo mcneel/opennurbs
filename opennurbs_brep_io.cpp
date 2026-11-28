@@ -1131,7 +1131,7 @@ bool ON_Brep::Read( ON_BinaryArchive& file )
     }
   }
 
-  if ( file.ArchiveOpenNURBSVersion() < 20021002 )
+  if ( file.ArchiveOpenNURBSVersion() < 200210020 )
   {
     m_is_solid = 0;
   }
