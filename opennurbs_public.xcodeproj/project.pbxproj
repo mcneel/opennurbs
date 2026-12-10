@@ -159,7 +159,11 @@
 		1DC318C81ED652F800DE6D26 /* opennurbs_linecurve.h in Headers */ = {isa = PBXBuildFile; fileRef = 1DC318521ED652F800DE6D26 /* opennurbs_linecurve.h */; };
 		1DC318C91ED652F800DE6D26 /* opennurbs_linestyle.h in Headers */ = {isa = PBXBuildFile; fileRef = 1DC318531ED652F800DE6D26 /* opennurbs_linestyle.h */; };
 		1DC318CA1ED652F800DE6D26 /* opennurbs_linetype.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1DC318541ED652F800DE6D26 /* opennurbs_linetype.cpp */; };
+		38E1ECAFA0E3A1D9CDBA40DF /* opennurbs_markup.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 47C421C962D2022E7425421D /* opennurbs_markup.cpp */; };
+		FD3ADC69BFD11C6A90293E03 /* opennurbs_pageview_group.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FC5FD989FFFD50A15BE0CD83 /* opennurbs_pageview_group.cpp */; };
 		1DC318CB1ED652F800DE6D26 /* opennurbs_linetype.h in Headers */ = {isa = PBXBuildFile; fileRef = 1DC318551ED652F800DE6D26 /* opennurbs_linetype.h */; };
+		97F8104468C52385E281F215 /* opennurbs_markup.h in Headers */ = {isa = PBXBuildFile; fileRef = 44648F50A1BDE46E55B1C2A7 /* opennurbs_markup.h */; };
+		88B2113E37A734488B80B5CD /* opennurbs_pageview_group.h in Headers */ = {isa = PBXBuildFile; fileRef = 1EB2EF12C9BA8E8E38F4209B /* opennurbs_pageview_group.h */; };
 		1DC318CC1ED652F800DE6D26 /* opennurbs_locale.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1DC318561ED652F800DE6D26 /* opennurbs_locale.cpp */; };
 		1DC318CD1ED652F800DE6D26 /* opennurbs_locale.h in Headers */ = {isa = PBXBuildFile; fileRef = 1DC318571ED652F800DE6D26 /* opennurbs_locale.h */; };
 		1DC318CE1ED652F800DE6D26 /* opennurbs_lock.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1DC318581ED652F800DE6D26 /* opennurbs_lock.cpp */; };
@@ -528,7 +532,11 @@
 		1DC318521ED652F800DE6D26 /* opennurbs_linecurve.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = opennurbs_linecurve.h; sourceTree = "<group>"; };
 		1DC318531ED652F800DE6D26 /* opennurbs_linestyle.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = opennurbs_linestyle.h; sourceTree = "<group>"; };
 		1DC318541ED652F800DE6D26 /* opennurbs_linetype.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = opennurbs_linetype.cpp; sourceTree = "<group>"; };
+		47C421C962D2022E7425421D /* opennurbs_markup.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = opennurbs_markup.cpp; sourceTree = "<group>"; };
+		FC5FD989FFFD50A15BE0CD83 /* opennurbs_pageview_group.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = opennurbs_pageview_group.cpp; sourceTree = "<group>"; };
 		1DC318551ED652F800DE6D26 /* opennurbs_linetype.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = opennurbs_linetype.h; sourceTree = "<group>"; };
+		44648F50A1BDE46E55B1C2A7 /* opennurbs_markup.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = opennurbs_markup.h; sourceTree = "<group>"; };
+		1EB2EF12C9BA8E8E38F4209B /* opennurbs_pageview_group.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = opennurbs_pageview_group.h; sourceTree = "<group>"; };
 		1DC318561ED652F800DE6D26 /* opennurbs_locale.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = opennurbs_locale.cpp; sourceTree = "<group>"; };
 		1DC318571ED652F800DE6D26 /* opennurbs_locale.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = opennurbs_locale.h; sourceTree = "<group>"; };
 		1DC318581ED652F800DE6D26 /* opennurbs_lock.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = opennurbs_lock.cpp; sourceTree = "<group>"; };
@@ -855,6 +863,8 @@
 				1DC318521ED652F800DE6D26 /* opennurbs_linecurve.h */,
 				1DC318531ED652F800DE6D26 /* opennurbs_linestyle.h */,
 				1DC318551ED652F800DE6D26 /* opennurbs_linetype.h */,
+				44648F50A1BDE46E55B1C2A7 /* opennurbs_markup.h */,
+				1EB2EF12C9BA8E8E38F4209B /* opennurbs_pageview_group.h */,
 				1DC318571ED652F800DE6D26 /* opennurbs_locale.h */,
 				1DC318591ED652F800DE6D26 /* opennurbs_lock.h */,
 				1DC3185B1ED652F800DE6D26 /* opennurbs_lookup.h */,
@@ -1033,6 +1043,8 @@
 				99D80C572888723000E95705 /* opennurbs_linear_workflow.cpp */,
 				1DC318511ED652F800DE6D26 /* opennurbs_linecurve.cpp */,
 				1DC318541ED652F800DE6D26 /* opennurbs_linetype.cpp */,
+				47C421C962D2022E7425421D /* opennurbs_markup.cpp */,
+				FC5FD989FFFD50A15BE0CD83 /* opennurbs_pageview_group.cpp */,
 				1DC318561ED652F800DE6D26 /* opennurbs_locale.cpp */,
 				1DC318581ED652F800DE6D26 /* opennurbs_lock.cpp */,
 				1DC3185A1ED652F800DE6D26 /* opennurbs_lookup.cpp */,
@@ -1293,6 +1305,8 @@
 				1DC318F51ED652F800DE6D26 /* opennurbs_optimize.h in Headers */,
 				1DC318E31ED652F800DE6D26 /* opennurbs_model_component.h in Headers */,
 				1DC318CB1ED652F800DE6D26 /* opennurbs_linetype.h in Headers */,
+				97F8104468C52385E281F215 /* opennurbs_markup.h in Headers */,
+				88B2113E37A734488B80B5CD /* opennurbs_pageview_group.h in Headers */,
 				1DC318021ED652B800DE6D26 /* opennurbs_curve.h in Headers */,
 				1DC319B91ED6534E00DE6D26 /* opennurbs_system_runtime.h in Headers */,
 				1DC317D81ED652B800DE6D26 /* opennurbs_array_defs.h in Headers */,
@@ -1430,6 +1444,8 @@
 				1DC3181D1ED652B800DE6D26 /* opennurbs_evaluate_nurbs.cpp in Sources */,
 				1DC317CC1ED652B800DE6D26 /* opennurbs_3dm_settings.cpp in Sources */,
 				1DC318CA1ED652F800DE6D26 /* opennurbs_linetype.cpp in Sources */,
+				38E1ECAFA0E3A1D9CDBA40DF /* opennurbs_markup.cpp in Sources */,
+				FD3ADC69BFD11C6A90293E03 /* opennurbs_pageview_group.cpp in Sources */,
 				1DC317EF1ED652B800DE6D26 /* opennurbs_brep_tools.cpp in Sources */,
 				1DC319391ED6531C00DE6D26 /* opennurbs_sphere.cpp in Sources */,
 				1DC3182C1ED652B800DE6D26 /* opennurbs_function_list.cpp in Sources */,
@@ -1600,7 +1616,7 @@
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
-				CLANG_CXX_LANGUAGE_STANDARD = "gnu++0x";
+				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
 				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
@@ -1656,7 +1672,7 @@
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
-				CLANG_CXX_LANGUAGE_STANDARD = "gnu++0x";
+				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
 				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
@@ -1702,7 +1718,7 @@
 		1DB028121ED6421900FA9144 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CLANG_CXX_LANGUAGE_STANDARD = "c++14";
+				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
 				CLANG_WARN_DOCUMENTATION_COMMENTS = NO;
 				EXECUTABLE_PREFIX = lib;
 				GCC_INPUT_FILETYPE = sourcecode.cpp.objcpp;
@@ -1718,7 +1734,7 @@
 		1DB028131ED6421900FA9144 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CLANG_CXX_LANGUAGE_STANDARD = "c++14";
+				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
 				CLANG_WARN_DOCUMENTATION_COMMENTS = NO;
 				EXECUTABLE_PREFIX = lib;
 				GCC_INPUT_FILETYPE = sourcecode.cpp.objcpp;

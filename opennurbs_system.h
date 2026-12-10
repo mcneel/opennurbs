@@ -531,6 +531,10 @@ typedef ON__UINT32 wchar_t;
 #pragma ON_PRAGMA_WARNING_AFTER_DIRTY_INCLUDE
 
 #pragma ON_PRAGMA_WARNING_BEFORE_DIRTY_INCLUDE
+#include <limits>  // std::numeric_limits, used in ON_SimpleArray<> and ON_ClassArray<>.
+#pragma ON_PRAGMA_WARNING_AFTER_DIRTY_INCLUDE
+
+#pragma ON_PRAGMA_WARNING_BEFORE_DIRTY_INCLUDE
 #include <memory>  // for std::shared_ptr
 #pragma ON_PRAGMA_WARNING_AFTER_DIRTY_INCLUDE
 

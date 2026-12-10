@@ -1409,6 +1409,7 @@ ON_FreeTypeFace* ON_FreeType::Internal_CreateFaceFromAppleFont (CTFontRef fontRe
   }
 
   int faceIndex = 0;
+  const ON_wString applePostScriptName = ON_Font::AppleCTFontPostScriptName(fontRef);
   for (;;)
   {
     const ON_wString appleFamilyName = ON_Font::AppleCTFontFamilyName(fontRef);
@@ -1425,13 +1426,31 @@ ON_FreeTypeFace* ON_FreeType::Internal_CreateFaceFromAppleFont (CTFontRef fontRe
       return rc;
     }
 
+    // RH-100963: The family and style names in the font file can differ from the
+    // names CoreText reports (Galvji Oblique is "Italic" in Galvji.ttc). The
+    // PostScript name identifies the face in that case.
+    const char* ftPostScriptName = FT_Get_Postscript_Name(ftFace);
+    if (
+        nullptr != ftPostScriptName
+        && applePostScriptName.IsNotEmpty()
+        && ON_wString::EqualOrdinal(applePostScriptName, ON_wString(ftPostScriptName), false)
+        )
+    {
+      rc->m_face = ftFace;
+      return rc;
+    }
+
     // No match.  Step to next face.
     FT_Done_Face (ftFace);
+    // RH-100854: FT_New_Face() leaves ftFace unchanged when it fails. Forget the
+    // face released above so it is not released a second time below.
+    ftFace = nullptr;
 
     FT_Error err = FT_New_Face (ON_FreeType::Library(), path, ++faceIndex, &ftFace);
     if (ftFace == nullptr || err || faceIndex >= numFaces) {
       // Ran out of faces to inspect or FT_New_Face returned an error.
       FT_Done_Face (ftFace);
+      ftFace = nullptr;
       break;
     }
   }

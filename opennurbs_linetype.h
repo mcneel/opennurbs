@@ -266,6 +266,15 @@ public:
 
   /*
     Description:
+      Set multiple taper points for this linetype. taperPoints must start at 0
+      and be increasing over the set until the last point has a value of 1. If
+      taperPoints are not organized this way, this function will not set taper
+      points and will return false
+  */
+  bool SetTaper(const ON_SimpleArray<ON_2dPoint>& taperPoints);
+
+  /*
+    Description:
       Remove taper points from this linetype
   */
   void RemoveTaper();

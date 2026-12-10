@@ -16,6 +16,7 @@
 
 class ON_WindowsBitmap;
 class ON_3dmRevisionHistory;
+class ON_3dmObjectAttributes;
 
 //////////////////////////////////////////////////////////////////////
 // class ON_Markup
@@ -57,6 +58,8 @@ public:
   const ON_WindowsBitmap& BackgroundBitmap() const;
   void SetBackgroundBitmap(const class ON_WindowsBitmap& bitmap);
 
+  // RH-99883: a markup stroke whose CustomLinetype() has WidthUnits None (9.2 files) is in pixels of Viewport():
+  // world width = Width() / Viewport().GetWorldToScreenScale(curve start point).
   const ON_Viewport& Viewport() const;
   void SetViewport(const ON_Viewport& viewport);
   void SetViewport(const ON_Viewport& viewport, bool bPageView);
@@ -73,6 +76,22 @@ public:
 
   ON_wString Comments() const;
   void SetComments(const wchar_t* comments);
+
+  // RH-100951: an eraser is a never-drawn object of a markup tagged with user string "RhMarkupEraser". Moved ink
+  // stores user string "RhMarkupEraserRef:<eraser id>" = 16 doubles, row-major: that eraser also hides it under that transform.
+  static bool IsEraser(const ON_3dmObjectAttributes& attributes);
+  static bool SetEraser(ON_3dmObjectAttributes& attributes);
+
+  // True when an eraser at eraser_display_order hides, in place, ink of its markup at ink_display_order.
+  static bool EraserOrderHides(int eraser_display_order, int ink_display_order);
+  static bool EraserHidesInPlace(const ON_3dmObjectAttributes& eraser, const ON_3dmObjectAttributes& ink);
+
+  static int GetEraserReferences(const ON_3dmObjectAttributes& ink, ON_SimpleArray<ON_UUID>& eraser_ids, ON_SimpleArray<ON_Xform>& eraser_xforms);
+  static bool HasEraserReference(const ON_3dmObjectAttributes& ink, const ON_UUID& eraser_id);
+  static bool SetEraserReference(ON_3dmObjectAttributes& ink, const ON_UUID& eraser_id, const ON_Xform& eraser_xform);
+
+  // Indices into objects of the erasers hiding ink, each with the transform it hides ink under (identity = in place).
+  static int GetErasersHiding(const ON_3dmObjectAttributes& ink, const ON_SimpleArray<const ON_3dmObjectAttributes*>& objects, ON_SimpleArray<int>& eraser_indices, ON_SimpleArray<ON_Xform>& eraser_xforms);
 
 private:
   void EnsureMarkupPrivate();

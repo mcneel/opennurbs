@@ -4417,7 +4417,7 @@ int ON_EarthAnchorPoint::CompareEarthLocation(const ON_EarthAnchorPoint* a, cons
   }
 
   const unsigned int aecs = static_cast<unsigned char>(a->m_earth_coordinate_system);
-  const unsigned int becs = static_cast<unsigned char>(a->m_earth_coordinate_system);
+  const unsigned int becs = static_cast<unsigned char>(b->m_earth_coordinate_system);
   if (aecs < becs)
     return -1;
   if (aecs > becs)
@@ -4773,9 +4773,9 @@ bool ON_EarthAnchorPoint::GetModelToEarthXform(
   const double cos_lat = cos(lat_radians);
   const double sin_lat = sin(lat_radians);
   
-  // get radius of earth at this latitude
-  const double earth_polar_radius      = 6356750.0; // Earth's radius at poles (meters)
-  const double earth_equatorial_radius = 6378135.0; // Earth's radius at equator (meters)
+  // get radius of earth at this latitude according to WGS72
+  double earth_equatorial_radius = 6378135.0; // Earth's radius at equator (meters)
+  const double earth_polar_radius = earth_equatorial_radius * (1 - 1.0 / 298.26); // Earth's radius at poles (meters)
   ON_2dVector r;
   r.x = cos_lat;
   r.y = sin_lat*(earth_equatorial_radius/earth_polar_radius);
@@ -4798,10 +4798,9 @@ bool ON_EarthAnchorPoint::GetModelToEarthXform(
   coord_change.m_xform[1][1] = north_south_scale;
   coord_change.m_xform[1][3] = m_earth_latitude;
   coord_change.m_xform[2][2] = model_to_meters_scale;
-  coord_change.m_xform[3][2] = m_earth_elevation_meters;
+  //coord_change.m_xform[2][3] = m_earth_elevation_meters;
 
   model_to_earth = coord_change*orient_model;
-
   return rc;
 }
 
@@ -5025,11 +5024,7 @@ double ON_EarthAnchorPoint::Elevation(
   const class ON_UnitSystem& elevation_unit_system
   ) const
 {
-  if (ON_IsValid(m_earth_elevation_meters && 0.0 != m_earth_elevation_meters && ON::LengthUnitSystem::Meters != elevation_unit_system.UnitSystem()))
-  {
-    return m_earth_elevation_meters*ON::UnitScale(elevation_unit_system, ON_UnitSystem::Meters);
-  }
-  return m_earth_elevation_meters;
+  return Elevation(elevation_unit_system, m_earth_elevation_meters);
 }
 
 double ON_EarthAnchorPoint::Elevation(
@@ -5037,7 +5032,7 @@ double ON_EarthAnchorPoint::Elevation(
   ) const
 {
   ON_UnitSystem us(elevation_unit_system);
-  return Elevation(us);
+  return Elevation(us, m_earth_elevation_meters);
 }
 
 double ON_EarthAnchorPoint::Elevation(
@@ -5045,7 +5040,13 @@ double ON_EarthAnchorPoint::Elevation(
   double unset_elevation
 ) const
 {
-  return ON_IsValid(m_earth_elevation_meters) ? Elevation(elevation_unit_system) : unset_elevation;
+  if (!ON_IsValid(m_earth_elevation_meters))
+    return unset_elevation;
+
+  if (0.0 != m_earth_elevation_meters && ON::LengthUnitSystem::Meters != elevation_unit_system.UnitSystem())
+    return m_earth_elevation_meters * ON::UnitScale(elevation_unit_system, ON_UnitSystem::Meters);
+
+  return m_earth_elevation_meters;
 }
 
 double ON_EarthAnchorPoint::Elevation(
@@ -5053,7 +5054,8 @@ double ON_EarthAnchorPoint::Elevation(
   double unset_elevation
 ) const
 {
-  return ON_IsValid(m_earth_elevation_meters) ? Elevation(elevation_unit_system) : unset_elevation;
+  ON_UnitSystem us(elevation_unit_system);
+  return Elevation(us, unset_elevation);
 }
 
 void ON_EarthAnchorPoint::SetElevation(

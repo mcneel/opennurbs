@@ -2028,6 +2028,12 @@ ON_DecalObjectAttributesWrapper::ON_DecalObjectAttributesWrapper(const ON_3dmObj
   _private->_read_only = true;
 }
 
+ON_DecalObjectAttributesWrapper::~ON_DecalObjectAttributesWrapper()
+{
+  delete _private;
+  _private = nullptr;
+}
+
 const ON_RdkUserData* ON_DecalObjectAttributesWrapperPrivate::UserDataForRead(void) const
 {
   return static_cast<const ON_RdkUserData*>(_attr.GetUserData(ON_RdkUserData::Uuid()));

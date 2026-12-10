@@ -12428,7 +12428,7 @@ bool ON_BinaryArchive::Write3dmMarkup(const ON_Markup& markup)
   const ON_3DM_BIG_CHUNK* c = m_chunk.Last();
   if (!c || c->m_typecode != TCODE_MARKUP_TABLE)
   {
-    ON_ERROR("ON_BinaryArchive::Write3dmSectionStyle() - active chunk typecode != TCODE_MARKUP_TABLE");
+    ON_ERROR("ON_BinaryArchive::Write3dmMarkup() - active chunk typecode != TCODE_MARKUP_TABLE");
   }
   else
   {
@@ -12484,7 +12484,7 @@ int ON_BinaryArchive::Read3dmMarkup(ON_Markup*& markup)
       }
       if (nullptr == markup)
       {
-        ON_ERROR("ON_BinaryArchive::Read3dmSectionStyle() - corrupt markup table");
+        ON_ERROR("ON_BinaryArchive::Read3dmMarkup() - corrupt markup table");
       }
     }
     else if (tcode == TCODE_ENDOFTABLE)
@@ -12494,7 +12494,7 @@ int ON_BinaryArchive::Read3dmMarkup(ON_Markup*& markup)
     }
     else
     {
-      ON_ERROR("ON_BinaryArchive::Read3dmSectionStyle() - corrupt markup table");
+      ON_ERROR("ON_BinaryArchive::Read3dmMarkup() - corrupt markup table");
     }
     if (!EndRead3dmChunk())
       rc = -1;

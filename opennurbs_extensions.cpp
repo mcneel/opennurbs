@@ -2243,11 +2243,15 @@ void ONX_Model::DumpComponentLists( ON_TextLog& dump ) const
     ON_ModelComponent::Type::EmbeddedFile,
     //ON_ModelComponent::Type::ObsoleteValue,
     ON_ModelComponent::Type::SectionStyle,
+    ON_ModelComponent::Type::Markup,
     ON_ModelComponent::Type::Unset // list terminator
   };
 
   for (unsigned i = 0; ON_ModelComponent::Type::Unset != table_types[i]; i++)
   {
+    // RH-99883: an empty markup table is not dumped, so files without markups keep their ContentHash.
+    if (ON_ModelComponent::Type::Markup == table_types[i] && nullptr == Internal_ComponentListConst(table_types[i]).m_first_mcr_link)
+      continue;
     ON_wString type_name = ON_ModelComponent::ComponentTypeToString(table_types[i]);
     dump.Print(L"%ls table:\n",static_cast<const wchar_t*>(type_name));
     dump.PushIndent();
@@ -5922,8 +5926,14 @@ bool ONX_ModelPrivate::GetEntireRDKDocument(const ONX_Model_UserData& docud, ON_
           // We keep the embedded file object even if it fails to load; then it will have an error flag set.
           // See ON_EmbeddedFile::Error().
           ON_EmbeddedFile ef;
-          ef.Read(archive);
+          const bool ok = ef.Read(archive);
           model->AddModelComponent(ef);
+
+          // 2nd December 2026 John Croudy, https://mcneel.myjetbrains.com/youtrack/issue/RH-100542
+          // After a failed read the archive position is unreliable, so stop. Otherwise a corrupt
+          // count can make this loop run billions of times, adding an empty component each pass.
+          if (!ok)
+            break;
         }
       }
     }

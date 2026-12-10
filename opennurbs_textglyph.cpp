@@ -281,6 +281,12 @@ int ON_FontGlyph::GetGlyphList
         const ON_2dex line_delta = { 0, -(line_count*line_height) };
         const ON_2dex line_advance = line_box.m_advance;
         line_box.m_advance = ON_2dex::Zero;
+        // 22 Nov 2026 S. Baer (RH-99190)
+        // Glyph boxes have m_max_basepoint = (0,0), so the union above leaves the start
+        // of the line's last glyph here. m_max_basepoint.i is documented as the maximum
+        // horizontal delta in any line, which is the end of the line's advance.
+        if (line_advance.i > line_box.m_max_basepoint.i)
+          line_box.m_max_basepoint.i = line_advance.i;
         text_box.m_advance = ON_2dex::Zero;
         if (text_box.IsSet())
           text_box = ON_TextBox::Union( text_box, ON_TextBox::Translate(line_box,line_delta) );

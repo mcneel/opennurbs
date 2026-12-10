@@ -1696,6 +1696,10 @@ public:
   //   If the geometry of the curve is modified in any way,
   //   then call DestroyCurveTree();  The curve tree is 
   //   created as needed.
+  //   A tree that was returned by CurveTree() is not deleted
+  //   immediately; it is kept until the curve is destroyed, so
+  //   other threads that are still using it are not left with a
+  //   dangling pointer.
   void DestroyCurveTree();
 
 
@@ -1898,18 +1902,25 @@ struct ON_CLASS CurveJoinSeg
 Description:
   Sorts curve ends - this is the first step of joining curves.
 Parameters:
-  InCurves - [in] Array of curves to be sorted. These curves should be open (this is NOT checked) and not null.
-  join_tol - [in] Distance tolerance used to decide if endpoints are close enough
-  kink_tol - [in] Angle in radians.  If > 0.0, then curves within join_tol will only be joined if the angle between them
-                  is less than kink_tol. If <= 0, then the angle will be ignored and only join_tol will be used.
-  bUseTanAngle - [in] If true, choose the best match using angle between tangents.
-                      If false, best match is the closest. This is used whether or not kink_tol is positive.
-  bPreserveDirection - [in] If true, curve endpoints will be compared to curve startpoints.
+  InCurves [in]           -  Array of curves to be sorted. These curves should be open (this is NOT checked) and not null.
+  join_tol [in]           -  Distance tolerance used to decide if endpoints are close enough
+  kink_tol [in]           -  Angle in radians.  If > 0.0, then curves within join_tol will only be joined if the angle between them
+                             is less than kink_tol. If <= 0, then the angle will be ignored and only join_tol will be used.
+  bUseTanAngle [in]       - If true, choose the best match using angle between tangents.
+                           If false, best match is the closest. This is used whether or not kink_tol is positive.
+  bPreserveDirection [in] - If true, curve endpoints will be compared to curve startpoints.
                             If false, all start and endpoints will be compared, and copies of input
                             curves may be reversed in output.
-  SegsArray - [out] The array of curve join segments. This array is sorted in the way that the curves are oriented 
-                    head-to-tail. Which end is head and which is tail is determined by the bRev parameter of each segment
-  Singles -   [out] An array of unjoinable curves. These do not overlap with any other curve within the given tolerance.
+  SegsArray [out]         -  One entry per chain of two or more joined curves. Each entry lists its curves head-to-tail:
+                             id is the index in InCurves, and bRev is true when that curve runs from its end to its start.
+                             The layout depends only on which joins were made, so the same input always gives the same result:
+                              * chains are listed in order of their lowest index in InCurves,
+                              * each chain runs in the direction with the fewest reversed curves; on a tie, the curve with the
+                                lowest index runs forward,
+                              * a closed chain starts with its lowest-index curve.
+  Singles [out]           - An array of unjoinable curves. These do not overlap with any other curve within the given tolerance.
+Remarks:
+  When bPreserveDirection is true, bRev is always false.
 Returns:
   True on success, false when the input is not valid.
 */
@@ -1927,18 +1938,25 @@ bool ON_SortCurveEnds(const ON_SimpleArray<const ON_Curve*>& InCurves,
 Description:
   Sorts curve ends - this is the first step of joining curves.
 Parameters:
-  InCurves - [in] Array of curves to be sorted. These curves should be open (this is NOT checked) and not null.
-  join_tol - [in] Distance tolerance used to decide if endpoints are close enough
-  kink_tol - [in] Angle in radians.  If > 0.0, then curves within join_tol will only be joined if the angle between them
-                  is less than kink_tol. If <= 0, then the angle will be ignored and only join_tol will be used.
-  bUseTanAngle - [in] If true, choose the best match using angle between tangents.
-                      If false, best match is the closest. This is used whether or not kink_tol is positive.
-  bPreserveDirection - [in] If true, curve endpoints will be compared to curve startpoints.
+  InCurves [in]           -  Array of curves to be sorted. These curves should be open (this is NOT checked) and not null.
+  join_tol [in]           -  Distance tolerance used to decide if endpoints are close enough
+  kink_tol [in]           -  Angle in radians.  If > 0.0, then curves within join_tol will only be joined if the angle between them
+                             is less than kink_tol. If <= 0, then the angle will be ignored and only join_tol will be used.
+  bUseTanAngle [in]       - If true, choose the best match using angle between tangents.
+                           If false, best match is the closest. This is used whether or not kink_tol is positive.
+  bPreserveDirection [in] - If true, curve endpoints will be compared to curve startpoints.
                             If false, all start and endpoints will be compared, and copies of input
                             curves may be reversed in output.
-  SegsArray - [out] The array of curve join segments. This array is sorted in the way that the curves are oriented
-                    head-to-tail. Which end is head and which is tail is determined by the bRev parameter of each segment
-  Singles -   [out] An array of unjoinable curves. These do not overlap with any other curve within the given tolerance.
+  SegsArray [out]         -  One entry per chain of two or more joined curves. Each entry lists its curves head-to-tail:
+                             id is the index in InCurves, and bRev is true when that curve runs from its end to its start.
+                             The layout depends only on which joins were made, so the same input always gives the same result:
+                              * chains are listed in order of their lowest index in InCurves,
+                              * each chain runs in the direction with the fewest reversed curves; on a tie, the curve with the
+                                lowest index runs forward,
+                              * a closed chain starts with its lowest-index curve.
+  Singles [out]           - An array of unjoinable curves. These do not overlap with any other curve within the given tolerance.
+Remarks:
+  When bPreserveDirection is true, bRev is always false.
 Returns:
   True on success, false when the input is not valid.
 */
@@ -2136,6 +2154,70 @@ double ON_CurveOrientationArea(
   const ON_Xform* xform,
   bool bReverseCurve
   );
+
+/*
+Description:
+  Evaluate the torsion of a curve at a parameter. Sometimes also called
+  the "second curvature", torsion is the rate of change of a curve's
+  osculating plane.
+Parameters:
+  curve - [in] curve to evaluate.
+  t - [in] evaluation parameter.
+Returns:
+  The torsion if successful, ON_UNSET_VALUE otherwise.
+  Returns 0.0 where the curvature is zero.
+Remarks:
+  See Barrett O'Neill, Elementary Differential Geometry, page 69.
+*/
+ON_DECL
+double ON_CurveTorsion(
+  const ON_Curve& curve,
+  double t
+);
+
+/*
+Description:
+  Create a G1 (tangent) blend curve between the end of curveA and
+  the start of curveB. The result is a degree 3 NURBS curve with
+  domain [0, 1].
+Parameters:
+  curveA - [in] curve to blend from. The blend starts at its end point.
+  curveB - [in] curve to blend to. The blend ends at its start point.
+  bulgeA - [in] bulge factor at the curveA end of the blend. Values near 1.0 work best.
+  bulgeB - [in] bulge factor at the curveB end of the blend. Values near 1.0 work best.
+Returns:
+  Pointer to the blend curve if successful, nullptr otherwise.
+  The caller must delete the returned curve.
+*/
+ON_DECL
+ON_Curve* ON_BlendG1Curve(
+  const ON_Curve& curveA,
+  const ON_Curve& curveB,
+  double bulgeA,
+  double bulgeB
+);
+
+/*
+Description:
+  Create a G2 (curvature) blend curve between the end of curveA and
+  the start of curveB. The result is a degree 5 NURBS curve with
+  domain [0, 1].
+Parameters:
+  curveA - [in] curve to blend from. The blend starts at its end point.
+  curveB - [in] curve to blend to. The blend ends at its start point.
+  bulgeA - [in] bulge factor at the curveA end of the blend. Values near 1.0 work best.
+  bulgeB - [in] bulge factor at the curveB end of the blend. Values near 1.0 work best.
+Returns:
+  Pointer to the blend curve if successful, nullptr otherwise.
+  The caller must delete the returned curve.
+*/
+ON_DECL
+ON_Curve* ON_BlendG2Curve(
+  const ON_Curve& curveA,
+  const ON_Curve& curveB,
+  double bulgeA,
+  double bulgeB
+);
 
 
 #endif

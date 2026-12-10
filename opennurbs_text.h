@@ -131,7 +131,10 @@ public:
     bResetBaseline - [in]
       True when the template was just built or adopted for this dim style and
       its runs already carry that font and height. The style is recorded as the
-      new baseline and no run is modified.
+      new baseline and no run's font or height is modified.
+  Remarks:
+    Kerning, line spacing and the stacked fraction height scale are style
+    settings no run overrides. They are applied to every run on each call.
   */
   void SyncDimensionTemplateToDimStyle(
     const ON_DimStyle* dimstyle,
@@ -419,6 +422,14 @@ public:
   fill in the Text's string that is returned by RtfText
   */
   bool ComposeText();
+
+  /*
+  Description:
+    Set the default font, then compose as ComposeText() does.
+    Runs in the default font are written without a font, so pass the
+    font they get when the rtf is parsed: the text's dimstyle Font().
+  */
+  bool ComposeText(const ON_Font& default_font);
 
   ///*
   //Parameters:

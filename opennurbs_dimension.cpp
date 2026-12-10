@@ -206,7 +206,11 @@ ON_TextContent* ON_Dimension::RebuildDimensionText(
     // I would be jumpy about making these changes.
     // These changes fix https://mcneel.myjetbrains.com/youtrack/issue/RH-89323
 
-    displaytext = PlainText();
+    // December 1, 2026 - Tim
+    // Fix for https://mcneel.myjetbrains.com/youtrack/issue/RH-100844
+    // PlainText() is the measured value, so DWG dims became fixed text.
+    // PlainUserText() keeps the <> without the rtf.
+    displaytext = PlainUserText();
     if (dimstyle->Prefix().IsNotEmpty() || dimstyle->Suffix().IsNotEmpty())
     {
       int ci = displaytext.Find(L"<>");
@@ -377,6 +381,76 @@ static void Internal_DimBuildDisplayRuns(
   }
 }
 
+// What a dimension whose text has no "<>" placeholder shows after its own
+// text: the tolerance and the alternate units. Angular dimensions add nothing.
+// ON_TextContent::FormatDistanceMeasurement appends this to the user text, so a
+// one character user text gives it without duplicating that code.
+static const ON_wString Internal_DimNoMarkerTail(
+  double measurement,
+  const ON_UnitSystem& units_in,
+  const ON_DimStyle* dimstyle,
+  ON::AnnotationType annotation_type)
+{
+  if (Internal_DimIsAngular(annotation_type))
+    return ON_wString::EmptyString;
+  ON_wString s;
+  ON_TextContent::FormatDistanceMeasurement(measurement, units_in, dimstyle, L"x", s);
+  if (s.Length() > 1 && L'x' == s[0])
+    return s.Right(s.Length() - 1);
+  return ON_wString::EmptyString;
+}
+
+// Derive the displayed runs of a dimension whose text has no "<>" placeholder:
+// the authored runs, followed by the tail (tolerance, alternate units). The
+// tail goes after the last run that carries text, so that a closing paragraph
+// run does not push it to a line of its own. The tail is generated content in
+// the dim style's font, as it always was. RH-100749
+static void Internal_DimBuildDisplayRunsNoMarker(
+  const ON_TextRunArray& template_runs,
+  const ON_wString& tail,
+  ON::AnnotationType annotation_type,
+  const ON_DimStyle* dimstyle,
+  ON_TextRunArray& display)
+{
+  const int count = template_runs.Count();
+  int tail_index = -1; // the tail goes in front of this run
+  ON_TextContent tail_content;
+  const ON_TextRunArray* tail_runs = nullptr;
+  if (tail.IsNotEmpty() && tail_content.Create(tail, annotation_type, dimstyle))
+    tail_runs = tail_content.TextRuns(true);
+  if (nullptr != tail_runs && tail_runs->Count() > 0)
+  {
+    tail_index = 0;
+    for (int i = count - 1; i >= 0; i--)
+    {
+      const ON_TextRun* run = template_runs[i];
+      if (nullptr == run)
+        continue;
+      const ON_TextRun::RunType type = run->Type();
+      if (ON_TextRun::RunType::kText == type || ON_TextRun::RunType::kField == type)
+      {
+        tail_index = i + 1;
+        break;
+      }
+    }
+  }
+
+  for (int i = 0; i <= count; i++)
+  {
+    if (i == tail_index)
+    {
+      for (int ti = 0; ti < tail_runs->Count(); ti++)
+      {
+        const ON_TextRun* run = (*tail_runs)[ti];
+        if (nullptr != run)
+          Internal_DimAppendRunCopy(display, *run);
+      }
+    }
+    if (i < count && nullptr != template_runs[i])
+      Internal_DimAppendRunCopy(display, *template_runs[i]);
+  }
+}
+
 // True if any text run still carries the literal "<>" measurement placeholder,
 // i.e. these are authored runs (just delivered by the editor or a script via
 // SetTextRuns) that have not yet had the measurement substituted.
@@ -396,10 +470,8 @@ static bool Internal_DimRunsContainMarker(const ON_TextRunArray* runs)
   return false;
 }
 
-// Legacy string rebuild for the cases the run-native path cannot serve: the
-// user replaced the "<>" placeholder with literal text (nothing to splice), or
-// the template could not be built. Angular dimensions format an angle, every
-// other type a distance.
+// Legacy string rebuild, for when the template can not be built. Angular
+// dimensions format an angle, every other type a distance.
 static ON_TextContent* Internal_DimLegacyRebuild(
   const ON_Dimension& dim,
   const ON_UnitSystem& units_in,
@@ -446,47 +518,67 @@ bool ON_Dimension::UpdateDimensionText(
   const wchar_t* utp = UserText();
   const ON_wString user_text = (nullptr != utp && 0 != utp[0]) ? ON_wString(utp) : ON_wString(L"<>");
 
-  // Rare case: the user replaced the "<>" placeholder with literal text. There
-  // is no measurement to splice, so fall back to the legacy string rebuild.
-  if (user_text.Find(L"<>") < 0)
-  {
-    ON_TextContent* newtext = Internal_DimLegacyRebuild(*this, units_in, dimstyle);
-    if (nullptr != newtext)
-    {
-      SetText(newtext);
-      return true;
-    }
-    return false;
-  }
+  // A text without the "<>" placeholder goes through the same run-native path:
+  // its template is the authored text, and the display is that text followed
+  // by the tolerance and the alternate units. It used to be rebuilt from the
+  // user text string on every update, which dropped everything a string does
+  // not carry: super/subscript, bold, italic, underline, color, per-run font
+  // and height. RH-100749
+  const bool has_marker = (user_text.Find(L"<>") >= 0);
+  const ON_wString no_marker_tail = has_marker
+    ? ON_wString::EmptyString
+    : Internal_DimNoMarkerTail(Measurement(), units_in, dimstyle, annotation_type);
 
   // If the current runs still contain the "<>" placeholder, the editor (or a
   // script via SetTextRuns) just delivered authored runs that haven't been
   // expanded yet. Adopt them as the template so run-only attributes such as
   // super/subscript survive the measurement substitution below.
+  // Authored runs without the placeholder can not be told from displayed ones
+  // here, so ON_Annotation::SetText(runs) makes them the template itself.
   bool adopted = false;
   bool rebuilt = false;
-  if (nullptr != m_text && Internal_DimRunsContainMarker(m_text->TextRuns(true)))
+  if (has_marker && nullptr != m_text && Internal_DimRunsContainMarker(m_text->TextRuns(true)))
   {
     m_text->SetDimensionTemplate(*m_text->TextRuns(true));
     m_text->SetDimStyleTextPositionPropertiesHash(dimstyle->TextPositionPropertiesHash());
     adopted = true;
   }
 
-  // Otherwise ensure m_text carries the authored template (user runs + literal
-  // "<>") configured for this dimstyle. The template is (re)built from
-  // UserText() when absent or when the dimstyle's text-position properties
-  // change; it otherwise persists across redraws so run-only attributes survive.
-  if (!adopted
-    && (nullptr == m_text
-      || !m_text->HasDimensionTemplate()
-      || m_text->DimStyleTextPositionPropertiesHash() != dimstyle->TextPositionPropertiesHash()))
+  // A template belongs to the user text it was made for. ON_Dimension::SetUserText
+  // drops it when the text changes; this also catches one that came from
+  // somewhere else (a file) and disagrees about the placeholder.
+  const ON_TextRunArray* current_template = (nullptr != m_text) ? m_text->DimensionTemplate() : nullptr;
+  const bool have_template =
+    nullptr != current_template
+    && current_template->Count() > 0
+    && Internal_DimRunsContainMarker(current_template) == has_marker;
+
+  // Otherwise build the template from UserText(). Once it exists it is kept:
+  // a dim style change is applied to the authored runs in place below
+  // (SyncDimensionTemplateToDimStyle), because building it again from the user
+  // text string drops the run-only attributes. That used to happen whenever
+  // the style's text-position hash changed - a text height, resolution or
+  // tolerance edit, and the first update after reading a file.
+  if (!adopted && !have_template)
   {
     const bool wrapped = (nullptr != m_text) ? m_text->TextIsWrapped() : false;
     const double rect_width = (nullptr != m_text) ? m_text->FormattingRectangleWidth() : 0.0;
     const double rotation = (nullptr != m_text) ? m_text->TextRotationRadians() : 0.0;
 
+    // Without the placeholder the string the template is made from is what the
+    // legacy rebuild showed, less the tail that is added to the display below.
+    ON_wString template_text = user_text;
+    if (!has_marker && !Internal_DimIsAngular(annotation_type))
+    {
+      ON_wString legacy_text;
+      if (GetDistanceDisplayText(units_in, dimstyle, legacy_text)
+        && legacy_text.Length() >= no_marker_tail.Length()
+        && 0 == legacy_text.Right(no_marker_tail.Length()).CompareOrdinal(no_marker_tail, false))
+        template_text = legacy_text.Left(legacy_text.Length() - no_marker_tail.Length());
+    }
+
     ON_TextContent* fresh = new ON_TextContent;
-    if (nullptr == fresh || !fresh->Create(user_text, annotation_type, dimstyle, wrapped, rect_width, rotation))
+    if (nullptr == fresh || !fresh->Create(template_text, annotation_type, dimstyle, wrapped, rect_width, rotation))
     {
       if (nullptr != fresh)
         delete fresh;
@@ -505,12 +597,11 @@ bool ON_Dimension::UpdateDimensionText(
   }
 
   // The template carries the run attributes the display is derived from, the
-  // font and text height included, so it has to follow the dim style. It is
-  // only rebuilt above when the style's text-position hash changed, and
-  // ON_Annotation::SetAnnotationFont stamps that hash on m_text when it
-  // patches the displayed runs after a style font change -- which left the
-  // template, and therefore every later redraw, on the old font and height
-  // (RH-97941). Re-apply the style to the authored runs in place instead.
+  // font and text height included, so it has to follow the dim style.
+  // ON_Annotation::SetAnnotationFont stamps the style's text-position hash on
+  // m_text when it patches the displayed runs after a style font change, which
+  // left the template, and therefore every later redraw, on the old font and
+  // height (RH-97941). Re-apply the style to the authored runs in place.
   m_text->SyncDimensionTemplateToDimStyle(dimstyle, adopted || rebuilt);
 
   const ON_TextRunArray* template_runs = m_text->DimensionTemplate();
@@ -518,11 +609,16 @@ bool ON_Dimension::UpdateDimensionText(
     return false;
 
   ON_TextRunArray display;
-  Internal_DimBuildDisplayRuns(*template_runs, Measurement(), units_in, dimstyle, annotation_type, display);
+  if (has_marker)
+    Internal_DimBuildDisplayRuns(*template_runs, Measurement(), units_in, dimstyle, annotation_type, display);
+  else
+    Internal_DimBuildDisplayRunsNoMarker(*template_runs, no_marker_tail, annotation_type, dimstyle, display);
   if (display.Count() <= 0)
     return false;
 
-  SetText(display); // ON_TextContent::CreateFromRuns in place; template (m_private) survives
+  // In place, so the template (m_private) survives. Not ON_Annotation::SetText(runs):
+  // that one takes its runs for authored ones.
+  m_text->CreateFromRuns(display);
   return true;
 }
 
@@ -1128,7 +1224,6 @@ bool ON_DimLinear::GetTextXform(
   ON_Xform & text_xform_out
 ) const
 {
-  bool rc = false;
   if (nullptr == dimstyle)
     return false;
 
@@ -1437,7 +1532,9 @@ bool ON_DimLinear::GetTextXform(
       text_xform_out = text_xform_out * mxf;
     }
   }
-  return rc;
+  // November 21, 2026 - Tim
+  // Returned false even after making the transform, unlike the other annotation types.
+  return true;
 }
 
 bool ON_DimLinear::GetBBox(double* bmin, double* bmax, bool grow) const

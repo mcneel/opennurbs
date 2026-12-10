@@ -43,6 +43,21 @@
 // should include opennurbs_array.h and let it take care of
 // including this file.
 
+// Out of memory in the ON_SimpleArray<> and ON_ClassArray<> templates:
+//   When growing an array fails, or the new count would not fit in an int, the array is left
+//   unchanged (same block, count and capacity) and ON_Internal_ArrayAllocationFailure() is called.
+//   It reports the error with ON_ERROR and throws std::bad_alloc, or aborts when C++ exceptions
+//   are disabled, so no caller continues past a failed grow.
+[[noreturn]] inline void ON_Internal_ArrayAllocationFailure()
+{
+  ON_ERROR("allocation failure");
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
+  throw std::bad_alloc();
+#else
+  abort();
+#endif
+}
+
 
 /////////////////////////////////////////////////////////////////////////////////////
 //  Class ON_SimpleArray<>
@@ -531,24 +546,19 @@ void ON_SimpleArray<T>::Append( const T& x )
   if ( m_count == m_capacity ) 
   {
     const int newcapacity = NewCapacity();
-    if ( p >= m_a && p < (m_a + m_capacity) )
-    {
-      // 26 Sep 2005 Dale Lear
-      // x is in the block of memory about to be reallocated.
-      void* temp = onmalloc(sizeof(T));
-      memcpy(temp, (void*)p, sizeof(T));
-      p = (T*)temp;
-    }
+    // x may be in the block of memory about to be reallocated. Reallocation keeps the
+    // block's contents, so find x again by its index afterwards.
+    const ptrdiff_t xi = ( p >= m_a && p < (m_a + m_capacity) ) ? (p - m_a) : -1;
     Reserve(newcapacity);
     if (nullptr == m_a)
     {
       ON_ERROR("allocation failure");
       return;
     }
+    if (xi >= 0)
+      p = m_a + xi;
   }
   m_a[m_count++] = *p;
-  if (p != &x)
-    onfree((void*)p);
 }
 
 template <class T>
@@ -556,25 +566,25 @@ void ON_SimpleArray<T>::Append( int count, const T* buffer )
 {
   if ( count > 0 && nullptr != buffer ) 
   {
+    if ( count > (std::numeric_limits<int>::max)() - m_count )
+    {
+      // the count is an int: m_count + count would overflow
+      ON_Internal_ArrayAllocationFailure();
+    }
     const size_t sizeof_buffer = count * sizeof(T);
-    void* temp = nullptr;
     if ( count + m_count > m_capacity ) 
     {
       int newcapacity = NewCapacity();
       if ( newcapacity < count + m_count )
         newcapacity = count + m_count;
-      if ( buffer >= m_a && buffer < (m_a + m_capacity) )
-      {
-        // buffer is in the block of memory about to be reallocated
-        temp = onmalloc(sizeof_buffer);
-        memcpy(temp, buffer, sizeof_buffer);
-        buffer = (const T*)temp;
-      }
+      // buffer may be in the block of memory about to be reallocated. Reallocation keeps
+      // the block's contents, so find buffer again by its index afterwards.
+      const ptrdiff_t bi = ( buffer >= m_a && buffer < (m_a + m_capacity) ) ? (buffer - m_a) : -1;
       Reserve( newcapacity );
+      if (bi >= 0)
+        buffer = m_a + bi;
     }
-    memcpy( (void*)(m_a + m_count), (void*)(buffer), sizeof_buffer );
-    if (nullptr != temp)
-      onfree(temp);
+    memmove( (void*)(m_a + m_count), (const void*)(buffer), sizeof_buffer );
     m_count += count;
   }
 }
@@ -640,6 +650,11 @@ void ON_SimpleArray<T>::Prepend( int count, const T* buffer )
 {
   if ( count > 0 && nullptr != buffer ) 
   {
+    if ( count > (std::numeric_limits<int>::max)() - m_count )
+    {
+      // the count is an int: m_count + count would overflow
+      ON_Internal_ArrayAllocationFailure();
+    }
     const size_t sizeof_buffer = count * sizeof(T);
     void* temp = nullptr;
     if ( count + m_count > m_capacity ) 
@@ -647,14 +662,21 @@ void ON_SimpleArray<T>::Prepend( int count, const T* buffer )
       int newcapacity = NewCapacity();
       if ( newcapacity < count + m_count )
         newcapacity = count + m_count;
-      if ( buffer >= m_a && buffer < (m_a + m_capacity) )
+      // buffer may be in the block of memory about to be reallocated. Reallocate first, so
+      // a failure leaves nothing to free, find buffer again by its index, then copy it out
+      // of the way of the shift below.
+      const ptrdiff_t bi = ( buffer >= m_a && buffer < (m_a + m_capacity) ) ? (buffer - m_a) : -1;
+      Reserve( newcapacity );
+      if ( bi >= 0 )
       {
-        // buffer is in the block of memory about to be reallocated
         temp = onmalloc(sizeof_buffer);
-        memcpy(temp, buffer, sizeof_buffer);
+        if (nullptr == temp)
+        {
+          ON_Internal_ArrayAllocationFailure();
+        }
+        memcpy(temp, m_a + bi, sizeof_buffer);
         buffer = (const T*)temp;
       }
-      Reserve( newcapacity );
     }
 
     const size_t count0 = (size_t)m_count;
@@ -679,15 +701,22 @@ void ON_SimpleArray<T>::Insert( int i, const T& x )
     const T* p = &x;
     if ( m_count == m_capacity ) 
     {
-      if (&x >= m_a && &x < (m_a + m_capacity))
-      {
-        // x is in the block of memory about to be reallocated.
-        void* temp = onmalloc(sizeof(T));
-        memcpy(temp, p, sizeof(T));
-        p = (T*)temp;
-      }
+      // x may be in the block of memory about to be reallocated. Reallocate first, so a
+      // failure leaves nothing to free, find x again by its index, then copy it out of the
+      // way of Move() below.
+      const ptrdiff_t xi = (&x >= m_a && &x < (m_a + m_capacity)) ? (&x - m_a) : -1;
       int newcapacity = NewCapacity();
       Reserve( newcapacity );
+      if ( xi >= 0 )
+      {
+        void* temp = onmalloc(sizeof(T));
+        if (nullptr == temp)
+        {
+          ON_Internal_ArrayAllocationFailure();
+        }
+        memcpy(temp, m_a + xi, sizeof(T));
+        p = (T*)temp;
+      }
     }
 	  m_count++;
     Move( i+1, i, m_count-1-i );
@@ -1204,7 +1233,17 @@ template <class T>
 T* ON_SimpleArray<T>::Reserve( size_t newcap ) 
 {
   if( (size_t)m_capacity < newcap )
+  {
+    // The capacity is an int. A larger request, most often a negative int count from a corrupt
+    // file, leaves the array unchanged and returns nullptr so callers that check the result see
+    // the failure.
+    if ( newcap > (size_t)(std::numeric_limits<int>::max)() )
+    {
+      ON_ERROR("invalid capacity");
+      return nullptr;
+    }
     SetCapacity( newcap );
+  }
   return m_a;
 }
 
@@ -1246,21 +1285,28 @@ T* ON_SimpleArray<T>::SetCapacity( size_t new_capacity )
                : 0;
   if ( capacity != m_capacity ) {
     if( capacity > 0 ) {
+      // capacity*sizeof(T) must not wrap (32-bit size_t, e.g. wasm32): a wrapped size of 0 would make
+      // onrealloc() free the block, and a small one would be overrun. Treat it as out of memory.
+      // NOTE: Realloc() does an allocation if the first argument is nullptr.
+      T* a = ( (size_t)capacity <= ((size_t)-1) / sizeof(T) ) ? Realloc( m_a, capacity ) : nullptr;
+      if ( nullptr == a ) {
+        // Out of memory. realloc() leaves the old block valid: keep it, m_count and m_capacity.
+        if ( capacity > m_capacity ) {
+          ON_Internal_ArrayAllocationFailure();
+        }
+        // a failed shrink keeps the larger block
+        if ( m_count > capacity )
+          m_count = capacity;
+        return m_a;
+      }
+      m_a = a;
       if ( m_count > capacity )
         m_count = capacity;
-      // NOTE: Realloc() does an allocation if the first argument is nullptr.
-      m_a = Realloc( m_a, capacity );
-      if ( m_a ) {
-        if ( capacity > m_capacity ) {
-          // zero new memory
-          memset( (void*) (m_a + m_capacity), 0, (capacity-m_capacity)*sizeof(T) );
-        }
-        m_capacity = capacity;
+      if ( capacity > m_capacity ) {
+        // zero new memory
+        memset( (void*) (m_a + m_capacity), 0, (capacity-m_capacity)*sizeof(T) );
       }
-      else {
-        // out of memory
-        m_count = m_capacity = 0;
-      }
+      m_capacity = capacity;
     }
     else if (m_a) {
       Realloc(m_a,0);
@@ -1300,6 +1346,16 @@ int ON_SimpleArray<T>::NewCapacity() const
   int delta_count = 8 + cap_size/sizeof(T);
   if ( delta_count > m_count )
     delta_count = m_count;
+  const int max_capacity = (std::numeric_limits<int>::max)();
+  if ( m_count >= max_capacity - delta_count )
+  {
+    // the capacity is an int: an array with max_capacity elements cannot grow
+    if ( m_count >= max_capacity )
+    {
+      ON_Internal_ArrayAllocationFailure();
+    }
+    return max_capacity;
+  }
   return (m_count + delta_count);
 }
 
@@ -1332,6 +1388,16 @@ int ON_ClassArray<T>::NewCapacity() const
   int delta_count = 8 + cap_size/sizeof(T);
   if ( delta_count > m_count )
     delta_count = m_count;
+  const int max_capacity = (std::numeric_limits<int>::max)();
+  if ( m_count >= max_capacity - delta_count )
+  {
+    // the capacity is an int: an array with max_capacity elements cannot grow
+    if ( m_count >= max_capacity )
+    {
+      ON_Internal_ArrayAllocationFailure();
+    }
+    return max_capacity;
+  }
   return (m_count + delta_count);
 }
 
@@ -1972,9 +2038,14 @@ template <class T>
 void ON_ClassArray<T>::Append( int count, const T* p ) 
 {
   int i;
-  if ( count > 0 && p ) 
+  if ( count > 0 && p )
   {
-    if ( count + m_count > m_capacity ) 
+    if ( count > (std::numeric_limits<int>::max)() - m_count )
+    {
+      // the count is an int: m_count + count would overflow
+      ON_Internal_ArrayAllocationFailure();
+    }
+    if ( count + m_count > m_capacity )
     {
       int newcapacity = NewCapacity();
       if ( newcapacity < count + m_count )
@@ -2402,7 +2473,17 @@ template <class T>
 T* ON_ClassArray<T>::Reserve( size_t newcap ) 
 {
   if( (size_t)m_capacity < newcap )
+  {
+    // The capacity is an int. A larger request, most often a negative int count from a corrupt
+    // file, leaves the array unchanged and returns nullptr so callers that check the result see
+    // the failure.
+    if ( newcap > (size_t)(std::numeric_limits<int>::max)() )
+    {
+      ON_ERROR("invalid capacity");
+      return nullptr;
+    }
     SetCapacity( newcap );
+  }
   return m_a;
 }
 
@@ -2456,26 +2537,25 @@ T* ON_ClassArray<T>::SetCapacity( size_t new_capacity )
   }
   else if ( m_capacity < capacity ) {
     // growing
-    m_a = Realloc( m_a, capacity );
+    // capacity*sizeof(T) must not wrap (32-bit size_t, e.g. wasm32): a wrapped size of 0 would make
+    // onrealloc() free the block, and a small one would be overrun. Treat it as out of memory.
+    T* a = ( (size_t)capacity <= ((size_t)-1) / sizeof(T) ) ? Realloc( m_a, capacity ) : nullptr;
+    if ( nullptr == a )
+    {
+      // Out of memory. realloc() leaves the old block valid: keep it, m_count and m_capacity.
+      ON_Internal_ArrayAllocationFailure();
+    }
+    m_a = a;
     // initialize new elements with default constructor
-    if ( 0 != m_a )
-    {
-      // even when m_a is an array of classes with vtable pointers,
-      // this call to memset(..., 0, ...) is what I want to do
-      // because in-place construction will be used when needed
-      // on this memory.
-      memset( (void*)(m_a + m_capacity), 0, (capacity-m_capacity)*sizeof(T) );
-      for ( i = m_capacity; i < capacity; i++ ) {
-        ConstructDefaultElement(&m_a[i]);
-      }
-      m_capacity = capacity;
+    // even when m_a is an array of classes with vtable pointers,
+    // this call to memset(..., 0, ...) is what I want to do
+    // because in-place construction will be used when needed
+    // on this memory.
+    memset( (void*)(m_a + m_capacity), 0, (capacity-m_capacity)*sizeof(T) );
+    for ( i = m_capacity; i < capacity; i++ ) {
+      ConstructDefaultElement(&m_a[i]);
     }
-    else
-    {
-      // memory allocation failed
-      m_capacity = 0;
-      m_count = 0;
-    }
+    m_capacity = capacity;
   }
   else if ( m_capacity > capacity ) {
     // shrinking
@@ -2485,13 +2565,10 @@ T* ON_ClassArray<T>::SetCapacity( size_t new_capacity )
     if ( m_count > capacity )
       m_count = capacity;
     m_capacity = capacity;
-    m_a = Realloc( m_a, capacity );
-    if ( 0 == m_a )
-    {
-      // memory allocation failed
-      m_capacity = 0;
-      m_count = 0;
-    }
+    T* a = Realloc( m_a, capacity );
+    // a failed shrink keeps the larger old block; the elements past capacity are already destroyed
+    if ( nullptr != a )
+      m_a = a;
   }
   return m_a;
 }

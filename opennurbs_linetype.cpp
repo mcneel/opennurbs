@@ -1205,6 +1205,26 @@ bool ON_Linetype::SetTaper(double startWidth, ON_2dPoint taperPoint, double endW
   return true;
 }
 
+bool ON_Linetype::SetTaper(const ON_SimpleArray<ON_2dPoint>& taperPoints)
+{
+  const int count = taperPoints.Count();
+  if (count < 2)
+    return false;
+  if (0.0 != taperPoints[0].x || fabs(taperPoints[count - 1].x-1.0) > ON_EPSILON)
+    return false;
+  for (int i = 0; i < count; i++)
+  {
+    const ON_2dPoint& pt = taperPoints[i];
+    if (!pt.IsValid() || pt.y < 0.0)
+      return false;
+    if (i > 0 && pt.x <= taperPoints[i - 1].x)
+      return false;
+  }
+
+  m_private->m_taper_points = taperPoints;
+  return true;
+}
+
 void ON_Linetype::RemoveTaper()
 {
   m_private->m_taper_points.Empty();

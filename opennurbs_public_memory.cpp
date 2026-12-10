@@ -25,6 +25,16 @@
 #endif
 
 
+// Memory error handling: see the declaration of ON_memory_error_register_handler().
+static ON_memory_error_handler ON_memory_error_handler_func = nullptr;
+
+ON_memory_error_handler ON_memory_error_register_handler( ON_memory_error_handler f )
+{
+  ON_memory_error_handler oldf = ON_memory_error_handler_func;
+  ON_memory_error_handler_func = f;
+  return oldf;
+}
+
 void* onmalloc_forever(size_t sz)
 {
   return onmalloc(sz);
@@ -34,6 +44,11 @@ void* onmalloc( size_t sz )
 {
   void* p;
   p = (sz > 0) ? malloc(sz) : 0;
+  if (nullptr == p && sz > 0 && nullptr != ON_memory_error_handler_func)
+  {
+    // memory allocation failure
+    ON_memory_error_handler_func(0);
+  }
   return p;
 }
 
@@ -41,6 +56,11 @@ void* oncalloc( size_t num, size_t sz )
 {
   void* p;
   p = (num > 0 && sz > 0) ? calloc(num,sz) : 0;
+  if (nullptr == p && num > 0 && sz > 0 && nullptr != ON_memory_error_handler_func)
+  {
+    // memory allocation failure
+    ON_memory_error_handler_func(0);
+  }
   return p;
 }
 
@@ -59,6 +79,12 @@ void* onrealloc( void* memblock, size_t sz )
     onfree(memblock);
     return 0;
   }
-  return realloc(memblock, sz);
+  void* p = realloc(memblock, sz);
+  if (nullptr == p && nullptr != ON_memory_error_handler_func)
+  {
+    // memory allocation failure; memblock is still valid
+    ON_memory_error_handler_func(0);
+  }
+  return p;
 }
 

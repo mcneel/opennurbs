@@ -1187,7 +1187,15 @@ static void FindAdjacentFaces(const ON_MeshTopology& Top,
                               bool bTopologicalConnections)
 {
   int fi, vi, ei, facecount = FacesToCheck.Count(), totalcount = SortedFaceArray.Count();
-  DupFaceArray.Zero();
+
+  // November 25, 2026 - Tim
+  // Fix for https://mcneel.myjetbrains.com/youtrack/issue/RH-100666
+  // Only faces in FacesToCheck are marked; clear those, not the whole array.
+  for (fi = 0; fi < facecount; fi++)
+  {
+    if (0 <= FacesToCheck[fi] && totalcount > FacesToCheck[fi])
+      DupFaceArray[FacesToCheck[fi]] = 0;
+  }
   ON_SimpleArray<int> OldFacesToCheck = FacesToCheck;
 
   FacesToCheck.Empty();
@@ -1292,6 +1300,7 @@ int ON_Mesh::GetConnectedComponents( bool bUseVertexConnections,
 
   ON_SimpleArray<int> DupFaceArray(facecount);
   DupFaceArray.SetCount(facecount);
+  DupFaceArray.Zero(); // RH-100666: FindAdjacentFaces no longer zeroes it
 
   const ON_MeshTopology& Top = Topology();
   if (!Top.IsValid())
@@ -1351,6 +1360,36 @@ int ON_Mesh::GetConnectedComponents( bool bUseVertexConnections,
   ON_SimpleArray<int> vertidxarray(VertexCount());
   vertidxarray.SetCount(VertexCount());
 
+  // November 25, 2026 - Tim
+  // Fix for https://mcneel.myjetbrains.com/youtrack/issue/RH-100666
+  // List each component's faces once, in face order, instead of scanning
+  // every face per component. compfaces[compstart[i]..compstart[i+1]) = component i.
+  ON_SimpleArray<int> compstart(compct + 2);
+  compstart.SetCount(compct + 2);
+  compstart.Zero();
+  for (j = 0; j < facecount; j++)
+  {
+    const int label = SortedFaceArray[j];
+    if (1 <= label && compct >= label)
+      compstart[label + 1]++;
+  }
+  for (k = 1; k <= compct + 1; k++)
+    compstart[k] += compstart[k - 1];
+  ON_SimpleArray<int> compfaces(compstart[compct + 1]);
+  compfaces.SetCount(compstart[compct + 1]);
+  ON_SimpleArray<int> compnext = compstart;
+  for (j = 0; j < facecount; j++)
+  {
+    const int label = SortedFaceArray[j];
+    if (1 <= label && compct >= label)
+      compfaces[compnext[label]++] = j;
+  }
+
+  // -1 here; each component resets only the entries it set.
+  kct = vertidxarray.Count();
+  for (k = 0; kct > k; k++)
+    vertidxarray[k] = -1;
+
   ON_SimpleArray<ON_MeshNgon> ngons;
   ON_SimpleArray<unsigned int> ngonfacecount;
   unsigned int ngonct = this->NgonUnsignedCount();
@@ -1391,7 +1430,11 @@ int ON_Mesh::GetConnectedComponents( bool bUseVertexConnections,
     {
       const ON_MeshNgon* ngon = this->Ngon(j_local);
       if (nullptr == ngon)
+      {
+        // RH-100666: empty placeholder keeps ngons[] indexed like Ngon(); was out of bounds
+        ngons.AppendNew();
         continue;
+      }
 
       ON_MeshNgon& new_ngon = ngons.AppendNew();
       new_ngon.m_Vcount = ngon->m_Vcount;
@@ -1416,10 +1459,6 @@ int ON_Mesh::GetConnectedComponents( bool bUseVertexConnections,
 
   for (i=1;compct>=i;i++)
   {
-    kct = vertidxarray.Count();
-    for (k=0; kct>k; k++)
-      vertidxarray[k] = -1;
-
     ON_Mesh* pNewMesh = new ON_Mesh();
     if (0 == pNewMesh)
       continue;
@@ -1439,8 +1478,9 @@ int ON_Mesh::GetConnectedComponents( bool bUseVertexConnections,
                        ? pNewMesh->DoublePrecisionVertices()
                        : bogus_D;
 
-	  for (j=0;j<facecount;j++)
+    for (int n = compstart[i]; n < compstart[i + 1]; n++)
     {
+      j = compfaces[n];
       if ( i == SortedFaceArray[j] )
       {
         const ON_MeshFace& face = m_F[j];
@@ -1490,7 +1530,7 @@ int ON_Mesh::GetConnectedComponents( bool bUseVertexConnections,
         {
           // Add new face indexes to the new ngons
           unsigned int idx = this->NgonIndexFromFaceIndex(j);
-          if (ON_UNSET_UINT_INDEX != idx)
+          if (ON_UNSET_UINT_INDEX != idx && idx < ngons.UnsignedCount() && nullptr != ngons[idx].m_fi) // RH-100666: skip empty slots
             ngons[idx].m_fi[ngonfacecount[idx]++] = pNewMesh->FaceCount();
         }
 
@@ -1520,6 +1560,9 @@ int ON_Mesh::GetConnectedComponents( bool bUseVertexConnections,
       bool bIsValid;
       for (j_local = 0; ngonct > j_local; j_local++)
       {
+        if (nullptr == this->Ngon(j_local))
+          continue; // RH-100666: placeholder for an empty slot
+
         bIsValid = true;
         ON_MeshNgon& ngon = ngons[j_local];
 
@@ -1543,6 +1586,15 @@ int ON_Mesh::GetConnectedComponents( bool bUseVertexConnections,
       }
 
       pNewMesh->CreateNgonMap();
+    }
+
+    // RH-100666: put back the -1s this component set
+    for (int n = compstart[i]; n < compstart[i + 1]; n++)
+    {
+      const ON_MeshFace& face = m_F[compfaces[n]];
+      kct = face.IsTriangle() ? 3 : 4;
+      for (k = 0; k < kct; k++)
+        vertidxarray[face.vi[k]] = -1;
     }
 
     if ( 0 != pMesh_D )

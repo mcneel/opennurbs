@@ -785,7 +785,12 @@ ON_Object* ON_BinaryArchive::Internal_ConvertObject(
       m_annotation_context.SetReferencedDimStyle(&dim_style,nullptr,ArchiveCurrentDimStyleIndex());
       ON_Annotation* V6_annotation = ON_Annotation::CreateFromV2Annotation(*V2_annotation, &m_annotation_context);
       if (nullptr != V6_annotation)
+      {
         V6_annotation->SetDimensionStyleId(dim_style.Id());
+        // December 8, 2026 - Tim
+        // Fix for https://mcneel.myjetbrains.com/youtrack/issue/RH-44032
+        ON_Internal_CopyObsoleteAnnotationUserData(*V2_annotation, V6_annotation);
+      }
       return V6_annotation;
     }
 
@@ -837,6 +842,9 @@ ON_Object* ON_BinaryArchive::Internal_ConvertObject(
         if (ON_ModelComponent::Type::DimStyle == mapitem.ComponentType())
           model_id = mapitem.DestinationId();
         V6_annotation->SetDimensionStyleIdForExperts(model_id, true);
+        // December 8, 2026 - Tim
+        // Fix for https://mcneel.myjetbrains.com/youtrack/issue/RH-44032
+        ON_Internal_CopyObsoleteAnnotationUserData(*V5_annotation, V6_annotation);
       }
 
       return V6_annotation;

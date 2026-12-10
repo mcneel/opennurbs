@@ -1668,6 +1668,7 @@ ON_Matrix::ON_Matrix(ON_Matrix&& src) ON_NOEXCEPT
   , m_rowmem(std::move(src.m_rowmem))
   , m_Mmem(src.m_Mmem)
   , m_row_offset(src.m_row_offset)
+  , m_col_offset(src.m_col_offset)
   , m_cmem(src.m_cmem)
 {
   src.m = nullptr;
@@ -1676,6 +1677,7 @@ ON_Matrix::ON_Matrix(ON_Matrix&& src) ON_NOEXCEPT
   // src.m_rowmem - std::move insures src.m_rowmem is zeroed
   src.m_Mmem = nullptr;
   src.m_row_offset = 0;
+  src.m_col_offset = 0;
   src.m_cmem = nullptr;
 }
 
@@ -1683,12 +1685,16 @@ ON_Matrix& ON_Matrix::operator=(ON_Matrix&& src)
 {
   if (this != &src)
   {
+    // Free the storage this matrix already owns before taking src's.
+    Destroy();
+
     m = src.m;
     m_row_count = src.m_row_count;
     m_col_count = src.m_col_count;
     m_rowmem = std::move(src.m_rowmem);
     m_Mmem = src.m_Mmem;
     m_row_offset = src.m_row_offset;
+    m_col_offset = src.m_col_offset;
     m_cmem = src.m_cmem;
 
     src.m = nullptr;
@@ -1696,6 +1702,7 @@ ON_Matrix& ON_Matrix::operator=(ON_Matrix&& src)
     src.m_col_count = 0;
     src.m_Mmem = nullptr;
     src.m_row_offset = 0;
+    src.m_col_offset = 0;
     src.m_cmem = nullptr;
   }
   return *this;

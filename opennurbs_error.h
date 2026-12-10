@@ -40,6 +40,16 @@
 #define ON_VERIFY(cond) ((void)(cond))
 #endif
 
+// ALB 2026.11.30 RH-94706 Adds ON_ASSERT_MSG and ON_VERIFY_MSG.
+// Same as ON_ASSERT and ON_VERIFY, plus a printf-style message, e.g. ON_VERIFY_MSG(Attach(x), "index %d", i).
+#ifdef _DEBUG
+#define ON_ASSERT_MSG(cond, ...) ON_AssertEx((cond) ? 1 : 0, __FILE__, __LINE__, OPENNURBS__FUNCTION__, __VA_ARGS__)
+#define ON_VERIFY_MSG(cond, ...) ON_ASSERT_MSG(cond, __VA_ARGS__)
+#else
+#define ON_ASSERT_MSG(cond, ...) ((void)0)
+#define ON_VERIFY_MSG(cond, ...) ((void)(cond))
+#endif
+
 ON_BEGIN_EXTERNC
 
 /*

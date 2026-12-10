@@ -521,7 +521,8 @@ bool ON_BrepExtrudeHelper_MakeCap(
     if ( bottom_loop.m_type == ON_BrepLoop::inner )
     {
       // we capped an inner boundary
-      // top_loop.m_type = ON_BrepLoop::outer; // done in ON_BrepExtrudeHelper_MakeTopLoop
+      // MakeTopLoop keeps the inner type, but this loop is the cap face's only loop.
+      top_loop.m_type = ON_BrepLoop::outer;
       brep.FlipLoop(top_loop);
     }
     else if ( bottom_loop.m_type == ON_BrepLoop::outer )
@@ -731,7 +732,7 @@ int ON_BrepExtrudeEdge(
   brep.DestroyMesh(ON::any_mesh);
   brep.DestroyRegionTopology();
 
-  if ( edge_index < 0 && edge_index >= brep.m_E.Count() )
+  if ( edge_index < 0 || edge_index >= brep.m_E.Count() )
     return false;
 
   if ( !ON_BrepExtrudeHelper_CheckPathCurve(path_curve,path_vector) )
@@ -1068,7 +1069,7 @@ int ON_BrepExtrudeVertex(
           )
 {
   ON_3dVector path_vector;
-  if ( vertex_index < 0 && vertex_index >= brep.m_V.Count() )
+  if ( vertex_index < 0 || vertex_index >= brep.m_V.Count() )
     return false;
   if ( !ON_BrepExtrudeHelper_CheckPathCurve(path_curve,path_vector) )
     return false;
@@ -1153,7 +1154,7 @@ bool ON_BrepConeLoop(
           ON_3dPoint apex_point
           )
 {
-  if ( loop_index < 0 && loop_index >= brep.m_L.Count() )
+  if ( loop_index < 0 || loop_index >= brep.m_L.Count() )
     return false;
 
   int lti, ti, i, vid[4], eid[4];
@@ -1253,7 +1254,7 @@ int ON_BrepConeEdge(
 {
   //ON_3dVector path_vector;
 
-  if ( edge_index < 0 && edge_index >= brep.m_E.Count() )
+  if ( edge_index < 0 || edge_index >= brep.m_E.Count() )
     return false;
 
   // make sides

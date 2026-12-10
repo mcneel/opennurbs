@@ -7156,5 +7156,29 @@ ON_INTERNAL_OBSOLETE::V5_horizontal_alignment ON_INTERNAL_OBSOLETE::V5Horizontal
   return halign;
 }
 
+// December 8, 2026 - Tim
+// Fix for https://mcneel.myjetbrains.com/youtrack/issue/RH-44032
+// User data on V5 text was dropped when the reader swapped in ON_Text.
+void ON_Internal_CopyObsoleteAnnotationUserData(
+  const ON_Object& obsolete_annotation,
+  ON_Object* V6_annotation
+)
+{
+  if (nullptr == V6_annotation || V6_annotation == &obsolete_annotation)
+    return;
+  for (const ON_UserData* ud = obsolete_annotation.FirstUserData(); nullptr != ud; ud = ud->Next())
+  {
+    // These only feed the V5 -> V6 conversion; ON_Annotation does not use them.
+    const ON_UUID id = ud->m_userdata_uuid;
+    if (ON_nil_uuid == id
+      || ON_CLASS_ID(ON_OBSOLETE_V5_TextExtra) == id
+      || ON_CLASS_ID(ON_OBSOLETE_V5_DimExtra) == id
+      || ON_CLASS_ID(ON_AngularDimension2Extra) == id
+      || ON_CLASS_ID(ON_AnnotationTextFormula) == id
+      )
+      continue;
+    V6_annotation->CopyUserData(obsolete_annotation, id, ON_Object::UserDataConflictResolution::destination_object);
+  }
+}
 
 
