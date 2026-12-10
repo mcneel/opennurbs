@@ -2289,7 +2289,8 @@ bool ON_BezierSurface::Loft(
       {
         t.Append( i*dt );
       }
-      t[curve_count-1] = 1.0;
+      // 19-Nov-2026 Dale Fugier
+      t.Append(1.0);
       // use high dimensional curve loft trick
       //21 March 2022 - Chuck - Shape_dim changed to shape_order in two places.
       rc = bez.Loft( shape_cv_stride*shape_order, curve_count, shape_cv_stride*shape_order, meta_point.Array(), 1, t.Array() )

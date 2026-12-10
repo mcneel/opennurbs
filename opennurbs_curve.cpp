@@ -23,6 +23,7 @@
 
 ON_VIRTUAL_OBJECT_IMPLEMENT(ON_Curve,ON_Geometry,"4ED7D4D7-E947-11d3-BFE5-0010830122F0");
 
+
 ON_Curve::ON_Curve() ON_NOEXCEPT
   : ON_Geometry()
 {}
@@ -74,7 +75,7 @@ unsigned int ON_Curve::SizeOf() const
 {
   unsigned int sz = ON_Geometry::SizeOf();
   sz += (sizeof(*this) - sizeof(ON_Geometry));
-  // Currently, the size of m_ctree is not included
+  // Currently, the size of the curve tree is not included
   // because this is cached runtime information.
   // Applications that care about object size are 
   // typically storing "inactive" objects for potential
@@ -111,6 +112,10 @@ bool ON_Curve::GetDomain(double* s0,double* s1) const
 
 void ON_Curve::DestroyCurveTree()
 {
+  // RH-96746: the tree is out of date but other threads may still be using
+  // it. Users of SharedCurveTree() hold a reference, so the tree is simply
+  // released. A tree handed out by the raw CurveTree() is kept until the
+  // curve is destroyed (see ON_Curve::DestroyRuntimeCache()).
   DestroyRuntimeCache(true);
 }
 
@@ -184,6 +189,7 @@ bool ON_Curve::Transform(
   return true;
 }
 
+// ON_Curve::CurveTree() and ON_Curve::SharedCurveTree() are in opennurbs_plus_ctree.cpp.
 
 bool ON_Curve::SetDomain( ON_Interval domain )
 {
@@ -3668,6 +3674,7 @@ public:
   JoinCurveEnd();
   JoinCurveEnd(const JoinCurveEnd& src);
   void Create(int cid, const ON_Curve& crv, int end, bool bDoTan);
+  void Create(int cid, const ON_3dPoint* pts, const ON_3dVector* tans, int end, bool bGetTan);
   ~JoinCurveEnd();
   JoinCurveEnd& operator=(const JoinCurveEnd& src);
   int m_cid;//into curve array. -1 if not valid
@@ -3702,6 +3709,20 @@ void JoinCurveEnd::Create(int cid, const ON_Curve& crv, int end, bool bGetTan)
   else
     m_P = crv.PointAt(crv.Domain()[m_end]);
 
+}
+
+void JoinCurveEnd::Create(int cid, const ON_3dPoint* pts, const ON_3dVector* tans, int end, bool bGetTan)
+{
+  m_cid = cid;
+  m_end = (end) ? 1 : 0;
+  m_bTanOK = false;
+  if ( nullptr != pts)
+    m_P = pts[cid];
+  if (bGetTan && nullptr != tans)
+  {
+    m_T = tans[cid];
+    m_bTanOK = true;
+  }
 }
 
 JoinCurveEnd::~JoinCurveEnd()
@@ -3757,6 +3778,10 @@ void ON_CALLBACK_CDECL JoinEndCallback(void* a_context, ON__INT_PTR a_idA, ON__I
   JCP.b = (JoinCurveEnd*)a_idB;
   if (JCP.a->m_cid < 0 || JCP.b->m_cid < 0 || JCP.a->m_cid == JCP.b->m_cid)
     return;
+  // RH-100625: order based on curve-id, not on memory address
+  if (JCP.a->m_cid < JCP.b->m_cid){
+    std::swap(JCP.a, JCP.b);
+  }
   if (JTC->bPreserveDirection && JCP.a->m_end == JCP.b->m_end)
     return;
   if (JTC->bCheckDot){
@@ -3786,6 +3811,16 @@ public:
                                bool bGetTan, 
                                bool bCheckDot,
                                double dot_tol);//Only used if bCheckDot is true
+
+  bool Create(int count,
+    const ON_3dPoint* StartPoints, const ON_3dPoint* EndPoints,//size count
+    const ON_3dVector* StartTans, const ON_3dVector* EndTans,//nullptr or size count 
+    double dtol,
+    bool bPreserveDirection,
+    bool bGetTan,
+    bool bCheckDot,
+    double dot_tol);
+
   void Destroy();
   int m_CurveCount;
   JoinCurveEnd* m_Ends[2];//2*m_CurveCount
@@ -3874,6 +3909,63 @@ bool JoinCurveEndArray::Create(const ON_SimpleArray<const ON_Curve*>& Curves,
   return true;
 }
 
+bool JoinCurveEndArray::Create(int count,
+  const ON_3dPoint* StartPoints, const ON_3dPoint* EndPoints,//size count
+  const ON_3dVector* StartTans, const ON_3dVector* EndTans,//nullptr or size count 
+  double dtol,
+  bool bPreserveDirection,
+  bool bGetTan,
+  bool bCheckDot,
+  double dot_tol)
+{
+  Destroy();
+  if (count == 0 || nullptr == StartPoints || nullptr == EndPoints)
+    return false;
+  for (int i = 0; i < 2; i++) {
+    m_Ends[i] = new JoinCurveEnd[count];
+    if (!m_Ends[i])
+      return false;
+  }
+  bool bGotOne = false;
+  for (int i = 0; i < count; i++) {
+    for (int j = 0; j < 2; j++) {
+      JoinCurveEnd& J = m_Ends[j][i];
+      J.Create(i, (0 == j) ? StartPoints : EndPoints, (0 == j) ? StartTans : EndTans, j, bGetTan);
+      bGotOne = true;
+    }
+  }
+
+  m_CurveCount = count;
+
+  if (!bGotOne)
+    return false;
+
+  ON_RTree Tree;
+
+  for (int i = 0; i < m_CurveCount; i++) {
+    for (int j = 0; j < 2; j++) {
+      const JoinCurveEnd& J = m_Ends[j][i];
+      if (J.m_cid < 0)
+        continue;
+      double min[3], max[3];
+      for (int k = 0; k < 3; k++)
+        min[k] = max[k] = J.m_P[k];
+      if (!Tree.Insert(min, max, (void*)&J))
+        return false;
+    }
+  }
+  JoinTreeContext JTC;
+  JTC.bCheckDot = bCheckDot;
+  JTC.bPreserveDirection = bPreserveDirection;
+  JTC.dot_tol = dot_tol;
+  JTC.Pairs = &m_Pairs;
+  if (!Tree.Search(dtol, JoinEndCallback, (void*)&JTC))
+    return false;
+
+  return true;
+}
+
+
 /////////////////////////////////////////
 
 static bool GetCurveEndData(const ON_SimpleArray<const ON_Curve*>& IC,
@@ -3920,6 +4012,35 @@ static bool GetCurveEndData(int count,
 )
 
 {
+#if 1
+  // 23 Nov 2026, Mikko, RH-100541:
+  // New method, basically copied from above, using JoinCurveEndArray that uses an ON_RTree for speed.
+  JoinCurveEndArray JCA;
+  //Tangents have to be evaluated whenever anything downstream is going to look at
+  //them, and that is not just bUseTanAngle: a positive dot_tol means JoinEndCallback
+  //runs the kink test, which needs m_bTanOK on both ends. Deriving bGetTan from
+  //bUseTanAngle alone made kink_tol > 0 with bUseTanAngle == false reject every pair,
+  //so ON_SortCurveEnds returned true having joined nothing. ON_JoinCurves and
+  //ON_JoinPolylines already use this same expression.
+  const bool bCheckDot = (dot_tol > 0.0);
+  const bool bGetTan = (bUseTanAngle || bCheckDot);
+  if (!JCA.Create(count, StartPoints, EndPoints, StartTans, EndTans, join_tol, bPreserveDirection, bGetTan, bCheckDot, dot_tol))
+    return false;
+  for (int i = 0; i < JCA.m_Pairs.Count(); i++) {
+    JoinEndPair& Pair = JCA.m_Pairs[i];
+    CurveJoinEndData& ED = EData.AppendNew();
+    ED.dist = Pair.dist;
+    ED.end[0] = Pair.a->m_end;
+    ED.end[1] = Pair.b->m_end;
+    ED.id[0] = Pair.a->m_cid;
+    ED.id[1] = Pair.b->m_cid;
+    ED.tan_dot = Pair.dot;
+    if (ED.end[0] == ED.end[1])
+      ED.tan_dot *= -1.0;
+  }
+  return true;
+#else
+  // Old slow method
   join_tol = join_tol * join_tol;
 
   EData.Reserve(count);
@@ -3991,9 +4112,10 @@ static bool GetCurveEndData(int count,
     }
   }
   return true;
+#endif
 }
 
-static void SortCurveEndData(int count, ON_SimpleArray<CurveJoinEndData>& EData, 
+static void SortCurveEndData(int count, ON_SimpleArray<CurveJoinEndData>& EData,
                              double dist_tol, double dot_tol, bool bUseTanAngle,
                              ON_ClassArray<ON_SimpleArray<CurveJoinSeg> >& SegsArray,
                              ON_SimpleArray<int>& Singles)
@@ -4006,154 +4128,97 @@ static void SortCurveEndData(int count, ON_SimpleArray<CurveJoinEndData>& EData,
   context.dist_tol = dist_tol;
   ON_qsort((void*)EData.Array(), EData.Count(), sizeof(CurveJoinEndData), CompareJoinEnds, (void*)&context);
 
-  int* endspace = (int*)onmalloc(2*sizeof(int)*count);
-  memset(endspace, 0, 2*sizeof(int)*count);
-  int** endarray = (int**)onmalloc(sizeof(int*)*count);
+  // Curve end:  k = 2*id + end , where end 0 is the start and end 1 the end of curve id.
+  // So k >> 1 is the curve id, k & 1 says which end it is, and k ^ 1 is the other end
+  // of the same curve.
+  // partner[k] is the curve end that k is joined to, or -1 while k is free.
+  ON_SimpleArray<int> partner(2*count, -1);
 
-  //endarray[i] is an int[2].  if endarray[i][0] > 0, then IC[i] is part of
-  //polycurve endarray[i][0] - 1, and the start of IC[i] is interior to the polycurve.
-  //if endarray[i][1] > 0, then the end of IC[i] is interior.  if both endarray[i][0] > 0
-  //and endarray[i][1] > 0, then they are equal.
+  //Accept every candidate whose two ends are both still free, best first.
+  for (int i=0; i<EData.Count(); i++){
+    const CurveJoinEndData& ED = EData[i];
+    const int a = 2*ED.id[0] + ED.end[0];
+    const int b = 2*ED.id[1] + ED.end[1];
+    if (partner[a] >= 0 || partner[b] >= 0)
+      continue; //one of these endpoints has already been joined to a better end
+    partner[a] = b;
+    partner[b] = a;
+  }
 
-  for (int i=0; i<count; i++)
-    endarray[i] = &endspace[2*i];
+  //Assemble the chains in a canonical form that depends only on which joins were
+  //accepted, not on the order they were accepted in:
+  //  - chains are listed by their lowest curve id, i.e. in input order,
+  //  - direction: fewest reversed segments; on a tie the lowest curve id runs forward,
+  //  - a closed chain starts at its lowest curve id.
+  ON_SimpleArray<bool> visited(count, false);
 
   SegsArray.Reserve(count);
 
-  for (int i=0; i<EData.Count(); i++){
-    const CurveJoinEndData& ED = EData[i];
-    if (endarray[ED.id[0]][ED.end[0]] > 0 || endarray[ED.id[1]][ED.end[1]] > 0)
-      continue; //one of these endpoints has already been join to a closer end
-    if (endarray[ED.id[0]][1 - ED.end[0]] == 0){
-      if (endarray[ED.id[1]][1 - ED.end[1]] == 0){//new curve
-        endarray[ED.id[0]][ED.end[0]] = endarray[ED.id[1]][ED.end[1]] = SegsArray.Count()+1;
-        ON_SimpleArray<CurveJoinSeg>& SArray = SegsArray.AppendNew();
-        SArray.Reserve(4);
-        CurveJoinSeg& Seg0 = SArray.AppendNew();
-        CurveJoinSeg& Seg1 = SArray.AppendNew();
-        if (ED.end[0]) {
-          Seg0.id = ED.id[0];
-          Seg0.bRev = false;
-          Seg1.id = ED.id[1];
-          Seg1.bRev = (ED.end[1]) ? true : false;
-        }
-        else {
-          Seg1.id = ED.id[0];
-          Seg1.bRev = false;
-          Seg0.id = ED.id[1];
-          Seg0.bRev = (ED.end[1]) ? false : true;
-        }
-      }
-
-      else {
-
-        //second curve is part of an existing sequence. Insert or append first curve.
-        ON_SimpleArray<CurveJoinSeg>& SArray = SegsArray[endarray[ED.id[1]][1 - ED.end[1]] - 1];
-        endarray[ED.id[0]][ED.end[0]] = endarray[ED.id[1]][ED.end[1]] = 
-          endarray[ED.id[1]][1 - ED.end[1]];
-
-        if (SArray[0].id == ED.id[1]){
-          CurveJoinSeg Seg;
-          Seg.id = ED.id[0];
-          Seg.bRev = (ED.end[0]) ? false : true;
-          SArray.Insert(0, Seg);
-        }
-        else {
-          CurveJoinSeg& Seg = SArray.AppendNew();
-          Seg.id = ED.id[0];
-          Seg.bRev = (ED.end[0]) ? true : false;
-        }
-      }
+  for (int L=0; L<count; L++){
+    if (visited[L])
+      continue;
+    // if there is no partner on either end: this curve goes into the Singles array.
+    if (partner[2*L] < 0 && partner[2*L+1] < 0){
+      Singles.Append(L);
+      continue;
     }
-    else if (endarray[ED.id[1]][1 - ED.end[1]] == 0){
-    //first curve is part of an existing sequence. Insert or append second curve.
-      ON_SimpleArray<CurveJoinSeg>& SArray = SegsArray[endarray[ED.id[0]][1 - ED.end[0]] - 1];
-      endarray[ED.id[0]][ED.end[0]] = endarray[ED.id[1]][ED.end[1]] = 
-        endarray[ED.id[0]][1 - ED.end[0]];
 
-      if (SArray[0].id == ED.id[0]){
-        CurveJoinSeg Seg;
-        Seg.id = ED.id[1];
-        Seg.bRev = (ED.end[1]) ? false : true;
-        SArray.Insert(0, Seg);
+    //Walk back from the start of L to the free end that heads the chain. Arriving
+    //back at L means the chain is closed, and it then starts at L, running forward.
+    int head = 2*L;
+    bool bClosed = false;
+    for (;;)
+    {
+      const int p = partner[head];
+      if (p < 0) // head's partner is not set: chain starts here
+        break;
+      if ((p >> 1) == L) // partner is L: chain is closed
+      {
+        bClosed = true;
+        head = 2*L; // reset the head
+        break;
       }
-      else {
-        CurveJoinSeg& Seg = SArray.AppendNew();
-        Seg.id = ED.id[1];
-        Seg.bRev = (ED.end[1]) ? true : false;
-      }
+      // set the head to the other end of the partner and continue the walk
+      head = p ^ 1;
     }
-    else {
-      //both are in existing sequences.  join the sequences.
-      if (endarray[ED.id[0]][1 - ED.end[0]] == endarray[ED.id[1]][1 - ED.end[1]])
-        //closes off this curve
-        endarray[ED.id[0]][ED.end[0]] = endarray[ED.id[1]][ED.end[1]] = 
-          endarray[ED.id[0]][1 - ED.end[0]];
-      else {
-        int segid0 = endarray[ED.id[0]][1 - ED.end[0]];
-        int segid1 = endarray[ED.id[1]][1 - ED.end[1]];
-        ON_SimpleArray<CurveJoinSeg>& SArray0 = SegsArray[segid0 - 1];
-        ON_SimpleArray<CurveJoinSeg>& SArray1 = SegsArray[segid1 - 1];
-        if (SArray0[0].id == ED.id[0]){
-          if (SArray1[0].id == ED.id[1]){
-            ReverseSegs(SArray0);
-            int j;
-            for (j=0; j<SArray1.Count(); j++){
-              if (endarray[SArray1[j].id][0] > 0) endarray[SArray1[j].id][0] = segid0;
-              if (endarray[SArray1[j].id][1] > 0) endarray[SArray1[j].id][1] = segid0;
-              SArray0.Append(SArray1[j]);
-            }
-            endarray[ED.id[0]][ED.end[0]] = endarray[ED.id[1]][ED.end[1]] = segid0;
-            SArray1.SetCount(0);
-          }
-          else {
-            int j;
-            for (j=0; j<SArray0.Count(); j++){
-              if (endarray[SArray0[j].id][0] > 0) endarray[SArray0[j].id][0] = segid1;
-              if (endarray[SArray0[j].id][1] > 0) endarray[SArray0[j].id][1] = segid1;
-              SArray1.Append(SArray0[j]);
-            }
-            endarray[ED.id[0]][ED.end[0]] = endarray[ED.id[1]][ED.end[1]] = segid1;
-            SArray0.SetCount(0);
-          }
-        }
-        else if (SArray1[0].id == ED.id[1]){
-          int j;
-          for (j=0; j<SArray1.Count(); j++){
-            if (endarray[SArray1[j].id][0] > 0) endarray[SArray1[j].id][0] = segid0;
-            if (endarray[SArray1[j].id][1] > 0) endarray[SArray1[j].id][1] = segid0;
-            SArray0.Append(SArray1[j]);
-          }
-          endarray[ED.id[0]][ED.end[0]] = endarray[ED.id[1]][ED.end[1]] = segid0;
-          SArray1.SetCount(0);
-        }
-        else {
-          ReverseSegs(SArray1);
-          int j;
-          for (j=0; j<SArray1.Count(); j++) {
-            if (endarray[SArray1[j].id][0] > 0) endarray[SArray1[j].id][0] = segid0;
-            if (endarray[SArray1[j].id][1] > 0) endarray[SArray1[j].id][1] = segid0;
-            SArray0.Append(SArray1[j]);
-          }
-          endarray[ED.id[0]][ED.end[0]] = endarray[ED.id[1]][ED.end[1]] = segid0;
-          SArray1.SetCount(0);
-        }
+
+    //Walk forward from the head. A curve entered at its end (odd k) runs reversed.
+    ON_SimpleArray<CurveJoinSeg>& SArray = SegsArray.AppendNew();
+    int lowest = 0; //index of L in SArray
+    int rev_count = 0;
+    int k = head;
+    for (;;)
+    {
+      if ((k >> 1) == L)
+      {
+        lowest = SArray.Count();
+      }
+      CurveJoinSeg& Seg = SArray.AppendNew();
+      Seg.id = k >> 1;
+      Seg.bRev = (k & 1) ? true : false;
+      if (Seg.bRev)
+        rev_count++;
+      visited[Seg.id] = true;
+      k = partner[k ^ 1];
+      if (k < 0 || (k >> 1) == (head >> 1))
+        break;
+    }
+
+    const int seg_count = SArray.Count();
+    // reverse the chain if more than half of the segments were reversed
+    // or, when tied, L is reversed. Note that getting rev_count > 0 is only possible
+    // when the previous step, GetCurveEndData, was called with bPreserveDirection=false
+    // so that does not need to be checked here.
+    if (2*rev_count > seg_count || (2*rev_count == seg_count && SArray[lowest].bRev)){
+      ReverseSegs(SArray);
+      if (bClosed){
+        //L was at the front running forward. It is now at the back, reversed.
+        const CurveJoinSeg Front = SArray[seg_count - 1];
+        SArray.SetCount(seg_count - 1);
+        SArray.Insert(0, Front);
       }
     }
   }
-  for (int i=0; i<count; i++){
-    if (endarray[i][0] == 0 && endarray[i][1] == 0)
-      Singles.Append(i);
-  }
-
-  for (int i = SegsArray.Count() - 1; i >= 0; --i)
-  {
-    if (SegsArray[i].Count() == 0)
-      SegsArray.Remove(i);
-  }
-
-  onfree((void*)endarray);
-  onfree((void*)endspace);
 }
 
 // This curve sorter is used in the old version of ON_JoinCurves.
@@ -4316,31 +4381,14 @@ ON_JoinCurves(const ON_SimpleArray<const ON_Curve*>& InCurves,
 
     ON_SimpleArray<CurveJoinSeg>& SArray = SegsArray[i];
     if (SArray.Count() < 2) continue;
-    if (!bPreserveDirection)
-    {
-      //if number of reversed segs is more than half, reverse.
-      int count_local= 0;
-      int j;
-      for (j=0; j<SArray.Count(); j++) {
-        if (SArray[j].bRev)
-          count_local++;
-      }
-      if (2*count_local > SArray.Count())
-        ReverseSegs(SArray);
-    }
+
     ON_PolyCurve* PC = new ON_PolyCurve(SArray.Count());
     bool pc_added = false;
     int j;
-    int min_seg = 0;
-    int min_id = -1;
     for (j=0; j<SArray.Count(); j++){
       if (key) 
         (*key)[cmap[SArray[j].id]] = OutCurves.Count();
       ON_Curve* C = IC[SArray[j].id];
-      if (min_id < 0 || SArray[j].id < min_id){
-        min_id = SArray[j].id;
-        min_seg = j;
-      }
       if (SArray[j].bRev) C->Reverse();
       if (PC->Count()){
         bool bSet = true;
@@ -4392,11 +4440,6 @@ ON_JoinCurves(const ON_SimpleArray<const ON_Curve*>& InCurves,
       if (!PC->IsClosed() && PC->IsClosable(join_tol)){
         if (!ON_ForceMatchCurveEnds(*PC, 0, *PC, 1))
           PC->SetEndPoint(PC->PointAtStart());
-      }
-      if (PC->IsClosed() && min_id >= 0){
-        //int sc = PC->SpanCount();
-        double t = PC->SegmentDomain(min_seg)[0];
-        PC->ChangeClosedCurveSeam(t);
       }
 
       // 28 October 2010 Dale Lear
@@ -4547,30 +4590,13 @@ int ON_JoinPolylines(
   for (i=0; i<SegsArray.Count(); i++){
     ON_SimpleArray<CurveJoinSeg>& SArray = SegsArray[i];
     if (SArray.Count() < 2) continue;
-    if (!bPreserveDirection)
-    {
-      //if number of reversed segs is more than half, reverse.
-      int count_local= 0;
-      int j;
-      for (j=0; j<SArray.Count(); j++) {
-        if (SArray[j].bRev)
-          count_local++;
-      }
-      if (2*count_local > SArray.Count())
-        ReverseSegs(SArray);
-    }
+
     ON_Polyline* Pline = 0;
     int j;
-    int min_seg = 0;
-    int min_id = -1;
     for (j=0; j<SArray.Count(); j++){
       if (key) 
         (*key)[cmap[SArray[j].id]] = OutPlines.Count();
       ON_Polyline* C = IC[SArray[j].id];
-      if (min_id < 0 || SArray[j].id < min_id){
-        min_id = SArray[j].id;
-        min_seg = j;
-      }
       if (SArray[j].bRev) C->Reverse();
       if (Pline){
         ON_3dPoint P = (*Pline)[Pline->PointCount()-1];
@@ -4663,33 +4689,13 @@ int ON_JoinLines(
     if (SArray.Count() < 2) 
       continue;
 
-    if (!bPreserveDirection)
-    {
-      // If number of reversed segs is more than half, reverse.
-      int count_local = 0;
-      for (int j = 0; j < SArray.Count(); j++) 
-      {
-        if (SArray[j].bRev)
-          count_local++;
-      }
-      if (2 * count_local > SArray.Count())
-        ReverseSegs(SArray);
-    }
-
     ON_Polyline& polyline = OutPolylines.AppendNew();
-    int min_seg = 0;
-    int min_id = -1;
     for (int j = 0; j < SArray.Count(); j++) 
     {
       if (pKey)
         (*pKey)[index_map[SArray[j].id]] = OutPolylines.Count();
 
       ON_Line line = InLines[SArray[j].id];
-      if (min_id < 0 || SArray[j].id < min_id) 
-      {
-        min_id = SArray[j].id;
-        min_seg = j;
-      }
 
       if (SArray[j].bRev)
         line.Reverse();
@@ -4973,6 +4979,133 @@ bool ON_SortCurves( const ON_SimpleArray<ON_Curve*>& curves, ON_SimpleArray<int>
   bReverse.Reserve(curve_count);
   bReverse.SetCount(curve_count);
   return ON_SortCurves( curve_count,curves.Array(),index.Array(),bReverse.Array());
+}
+
+double ON_CurveTorsion(const ON_Curve& curve, double t)
+{
+  double tau = ON_UNSET_VALUE;
+  double v[12] = {};
+  if (curve.Evaluate(t, 3, 3, v))
+  {
+    tau = 0.0;
+    const ON_3dVector d1(&v[3]);
+    const ON_3dVector d2(&v[6]);
+    const ON_3dVector d3(&v[9]);
+    const ON_3dVector b = ON_CrossProduct(d1, d2);
+    const double len2 = b * b;
+    if (len2 > 0.0)
+      tau = b * d3 / len2;
+  }
+  return tau;
+}
+
+static bool ON_Internal_BlendCurveEnds(
+  const ON_Curve& curveA,
+  const ON_Curve& curveB,
+  double& ta,
+  double& tb,
+  ON_3dPoint& A,
+  ON_3dPoint& B
+)
+{
+  ta = curveA.Domain().Max();
+  tb = curveB.Domain().Min();
+  A = curveA.PointAt(ta);
+  B = curveB.PointAt(tb);
+  return A.IsValid() && B.IsValid() && A.DistanceTo(B) > ON_ZERO_TOLERANCE;
+}
+
+static ON_Curve* ON_Internal_BlendCurveFromBezier(
+  const ON_BezierCurve& bezier
+)
+{
+  ON_NurbsCurve* rc = ON_NurbsCurve::New();
+  if (bezier.GetNurbForm(*rc))
+    return rc;
+  delete rc;
+  return nullptr;
+}
+
+ON_Curve* ON_BlendG1Curve(
+  const ON_Curve& curveA,
+  const ON_Curve& curveB,
+  double bulgeA,
+  double bulgeB
+)
+{
+  double ta = ON_UNSET_VALUE, tb = ON_UNSET_VALUE;
+  ON_3dPoint A, B;
+  if (!ON_Internal_BlendCurveEnds(curveA, curveB, ta, tb, A, B))
+    return nullptr;
+
+  const ON_3dVector TA = curveA.TangentAt(ta);
+  const ON_3dVector TB = curveB.TangentAt(tb);
+  const double distance = A.DistanceTo(B);
+
+  const ON_3dPoint P = A + TA * bulgeA * distance;
+  const ON_3dPoint Q = B - TB * bulgeB * distance;
+
+  ON_BezierCurve bezier(3, false, 4);
+  bezier.SetCV(0, A);
+  bezier.SetCV(1, P);
+  bezier.SetCV(2, Q);
+  bezier.SetCV(3, B);
+
+  return ON_Internal_BlendCurveFromBezier(bezier);
+}
+
+ON_Curve* ON_BlendG2Curve(
+  const ON_Curve& curveA,
+  const ON_Curve& curveB,
+  double bulgeA,
+  double bulgeB
+)
+{
+  double ta = ON_UNSET_VALUE, tb = ON_UNSET_VALUE;
+  ON_3dPoint A, B;
+  if (!ON_Internal_BlendCurveEnds(curveA, curveB, ta, tb, A, B))
+    return nullptr;
+
+  const ON_3dVector TA = curveA.TangentAt(ta);
+  const ON_3dVector TB = curveB.TangentAt(tb);
+  const ON_3dVector KA = curveA.CurvatureAt(ta);
+  const ON_3dVector KB = curveB.CurvatureAt(tb);
+  const double distance = A.DistanceTo(B);
+
+  const ON_3dPoint P = A + TA * distance;
+  const ON_3dPoint Q = B - TB * distance;
+
+  const ON_3dPoint R = ((3.0 - 2.0 * bulgeA) / 3.0) * A + (2.0 * bulgeA / 3.0) * P;
+  const ON_3dPoint S = ((3.0 - 2.0 * bulgeB) / 3.0) * B + (2.0 * bulgeB / 3.0) * Q;
+
+  ON_BezierCurve bezier(3, false, 4);
+  bezier.SetCV(0, A);
+  bezier.SetCV(1, R);
+  bezier.SetCV(2, S);
+  bezier.SetCV(3, B);
+
+  // Second derivatives that give the end curvatures: D2 = (D1 o D1) * K
+  const ON_3dVector D1A = bezier.DerivativeAt(0.0);
+  const ON_3dVector D1B = bezier.DerivativeAt(1.0);
+  const ON_3dVector D2A = (D1A * D1A) * KA;
+  const ON_3dVector D2B = (D1B * D1B) * KB;
+
+  // Raise to degree 5 and place the third CV from each end so the second
+  // derivatives match. For a non-rational degree n bezier:
+  //   C''(0) = n(n-1)(P0 - 2P1 + P2), C''(1) = n(n-1)(Pn - 2Pn-1 + Pn-2)
+  if (!bezier.IncreaseDegree(5))
+    return nullptr;
+
+  const double c = 1.0 / 20.0; // 1 / (n(n-1)), n = 5
+  ON_3dPoint P0, P1, P4, P5;
+  bezier.GetCV(0, P0);
+  bezier.GetCV(1, P1);
+  bezier.GetCV(4, P4);
+  bezier.GetCV(5, P5);
+  bezier.SetCV(2, P1 + (P1 - P0) + c * D2A);
+  bezier.SetCV(3, P4 + (P4 - P5) + c * D2B);
+
+  return ON_Internal_BlendCurveFromBezier(bezier);
 }
 
 

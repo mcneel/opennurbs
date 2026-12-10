@@ -71,6 +71,59 @@ ON_XMLNode* ON_MeshModifier::AddChildXML(ON_XMLRootNode& root) const
   return mm_node;
 }
 
+// Returns the scale factor of a uniform scale, or 1.0 for any other transform.
+static double ON_MeshModifierLengthScale(const ON_Xform& xform)
+{
+  if (!xform.IsAffine())
+    return 1.0;
+
+  const ON_3dVector c0(xform[0][0], xform[1][0], xform[2][0]);
+  const ON_3dVector c1(xform[0][1], xform[1][1], xform[2][1]);
+  const ON_3dVector c2(xform[0][2], xform[1][2], xform[2][2]);
+
+  // Exact for a plain scale, unlike the cube root of the determinant.
+  const double scale = c0.Length();
+  if (!ON_IsValid(scale) || scale <= 0.0)
+    return 1.0;
+
+  const double tol = 1e-9 * scale;
+  if (fabs(c1.Length() - scale) > tol || fabs(c2.Length() - scale) > tol)
+    return 1.0;
+
+  const double dot_tol = tol * scale;
+  if (fabs(c0 * c1) > dot_tol || fabs(c0 * c2) > dot_tol || fabs(c1 * c2) > dot_tol)
+    return 1.0;
+
+  // Rotations can come out one rounding step off 1.0.
+  if (fabs(scale - 1.0) <= 1e-12)
+    return 1.0;
+
+  return scale;
+}
+
+// Shut-lining curves write their values with no type property, so ON_XMLParameters can't read them.
+static void ON_ScaleMeshModifierLength(ON_XMLNode& node, const wchar_t* param_name, double scale)
+{
+  ON_XMLNode* param_node = node.GetNamedChild(param_name);
+  if (nullptr != param_node)
+  {
+    ON_XMLProperty& prop = param_node->GetDefaultProperty();
+    prop.SetValue(prop.GetValue().AsDouble() * scale);
+  }
+}
+
+static void ON_ScaleMeshModifierChildLengths(ON_XMLNode& node, const wchar_t* child_tag, const wchar_t* param_name, double scale)
+{
+  auto it = node.GetChildIterator();
+  while (ON_XMLNode* child_node = it.GetNextChild())
+  {
+    if (child_tag == child_node->TagName())
+    {
+      ON_ScaleMeshModifierLength(*child_node, param_name, scale);
+    }
+  }
+}
+
 ////////////////////////////////////////////////////////////////
 //
 // Displacement
@@ -165,6 +218,20 @@ void ON_DisplacementUserData::ReportVersionError(void) const
 
 bool ON_DisplacementUserData::Transform(const ON_Xform& xform)
 {
+  // ALB 2026.12.07 RH-77383 Scales the displacement distances with the object.
+  const double scale = ON_MeshModifierLengthScale(xform);
+  if (1.0 != scale)
+  {
+    ON_XMLNode* root = XMLRootForWrite().GetNamedChild(ON_DISPLACEMENT_ROOT);
+    if (nullptr != root)
+    {
+      ON_ScaleMeshModifierLength(*root, ON_DISPLACEMENT_BLACK_POINT, scale);
+      ON_ScaleMeshModifierLength(*root, ON_DISPLACEMENT_WHITE_POINT, scale);
+      ON_ScaleMeshModifierChildLengths(*root, ON_DISPLACEMENT_SUB, ON_DISPLACEMENT_SUB_BLACK_POINT, scale);
+      ON_ScaleMeshModifierChildLengths(*root, ON_DISPLACEMENT_SUB, ON_DISPLACEMENT_SUB_WHITE_POINT, scale);
+    }
+  }
+
   return ON_XMLUserData::Transform(xform);
 }
 
@@ -266,6 +333,15 @@ const ON_Displacement& ON_Displacement::operator = (const ON_Displacement& dsp)
     SetRefineSteps           (dsp.RefineSteps());
     SetRefineSensitivity     (dsp.RefineSensitivity());
     SetSweepResolutionFormula(dsp.SweepResolutionFormula());
+
+    // ALB 2026.12.07 RH-101034 Copies the sub items.
+    DeleteAllSubItems();
+    auto it = dsp.GetSubItemIterator();
+    while (SubItem* dsp_sub = it.Next())
+    {
+      SubItem& new_sub = AddSubItem();
+      new_sub = *dsp_sub;
+    }
   }
 
   return *this;
@@ -288,6 +364,18 @@ bool ON_Displacement::operator == (const ON_Displacement& dsp) const
   if (RefineSteps()            != dsp.RefineSteps())            return false;
   if (RefineSensitivity()      != dsp.RefineSensitivity())      return false;
   if (SweepResolutionFormula() != dsp.SweepResolutionFormula()) return false;
+
+  // ALB 2026.12.07 RH-101034 Compares the sub items.
+  const auto& subs = m_impl_dsp->m_subs;
+  const auto& dsp_subs = dsp.m_impl_dsp->m_subs;
+  if (subs.Count() != dsp_subs.Count())
+    return false;
+
+  for (int i = 0; i < subs.Count(); i++)
+  {
+    if (*subs[i] != *dsp_subs[i])
+      return false;
+  }
 
   return true;
 }
@@ -766,6 +854,22 @@ void ON_EdgeSofteningUserData::ReportVersionError(void) const
   ON_ERROR("ON_EdgeSofteningUserData: version error");
 }
 
+bool ON_EdgeSofteningUserData::Transform(const ON_Xform& xform)
+{
+  // ALB 2026.12.07 RH-77383 Scales the softening radius with the object.
+  const double scale = ON_MeshModifierLengthScale(xform);
+  if (1.0 != scale)
+  {
+    ON_XMLNode* root = XMLRootForWrite().GetNamedChild(ON_EDGE_SOFTENING_ROOT);
+    if (nullptr != root)
+    {
+      ON_ScaleMeshModifierLength(*root, ON_EDGE_SOFTENING_SOFTENING, scale);
+    }
+  }
+
+  return ON_XMLUserData::Transform(xform);
+}
+
 ON_EdgeSoftening::ON_EdgeSoftening()
   :
   ON_MeshModifier(ON_XMLNode(ON_EDGE_SOFTENING_ROOT))
@@ -962,6 +1066,17 @@ void ON_ThickeningUserData::ReportVersionError(void) const
 
 bool ON_ThickeningUserData::Transform(const ON_Xform& xform)
 {
+  // ALB 2026.12.07 RH-77383 Scales the thickness with the object.
+  const double scale = ON_MeshModifierLengthScale(xform);
+  if (1.0 != scale)
+  {
+    ON_XMLNode* root = XMLRootForWrite().GetNamedChild(ON_THICKENING_ROOT);
+    if (nullptr != root)
+    {
+      ON_ScaleMeshModifierLength(*root, ON_THICKENING_DISTANCE, scale);
+    }
+  }
+
   return ON_XMLUserData::Transform(xform);
 }
 
@@ -1149,6 +1264,17 @@ void ON_CurvePipingUserData::ReportVersionError(void) const
 
 bool ON_CurvePipingUserData::Transform(const ON_Xform& xform)
 {
+  // ALB 2026.12.07 RH-77383 Scales the pipe radius with the object.
+  const double scale = ON_MeshModifierLengthScale(xform);
+  if (1.0 != scale)
+  {
+    ON_XMLNode* root = XMLRootForWrite().GetNamedChild(ON_CURVE_PIPING_ROOT);
+    if (nullptr != root)
+    {
+      ON_ScaleMeshModifierLength(*root, ON_CURVE_PIPING_RADIUS, scale);
+    }
+  }
+
   return ON_XMLUserData::Transform(xform);
 }
 
@@ -1375,6 +1501,17 @@ void ON_ShutLiningUserData::ReportVersionError(void) const
 
 bool ON_ShutLiningUserData::Transform(const ON_Xform& xform)
 {
+  // ALB 2026.12.07 RH-77383 Scales the shut-line radii with the object.
+  const double scale = ON_MeshModifierLengthScale(xform);
+  if (1.0 != scale)
+  {
+    ON_XMLNode* root = XMLRootForWrite().GetNamedChild(ON_SHUTLINING_ROOT);
+    if (nullptr != root)
+    {
+      ON_ScaleMeshModifierChildLengths(*root, ON_SHUTLINING_CURVE, ON_SHUTLINING_CURVE_RADIUS, scale);
+    }
+  }
+
   return ON_XMLUserData::Transform(xform);
 }
 

@@ -494,6 +494,17 @@ endif()
 # built and its include dir added explicitly (see below).
 if (ANDROID OR LINUX OR APPLE)
   add_subdirectory(freetype263)
+  # The vendored FreeType is OpenNURBS's internal font engine; nothing outside
+  # OpenNURBS references its FT_* symbols. Build it with hidden visibility so
+  # those symbols are not exported from libOpenNURBS and cannot be interposed by
+  # another FreeType loaded in the same process. This matters on Linux, where
+  # GTK/Pango/HarfBuzz pull in the system libfreetype.so.6: with the vendored
+  # 2.6.3 symbols exported, the dynamic linker mixes the two versions (different
+  # internal struct layouts) -- a glyph slot gets allocated by one and loaded by
+  # the other, and FT_Load_Glyph writes past the allocation, corrupting the heap
+  # during text drawing. Hiding is harmless/defensive on the other platforms.
+  set_target_properties(opennurbs_public_freetype PROPERTIES
+    C_VISIBILITY_PRESET hidden)
 endif()
 add_subdirectory(zlib)
 
@@ -629,13 +640,12 @@ endif()
 
 target_compile_definitions(OpenNURBS PRIVATE OPENNURBS_EXPORTS)
 
-if (MSVC)
-  target_sources(OpenNURBS PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/../rhino4/SDK/Visualizers/opennurbs.natvis
-  )
-  target_link_options(OpenNURBS PRIVATE
-    /NATVIS:${CMAKE_CURRENT_SOURCE_DIR}/../rhino4/SDK/Visualizers/opennurbs.natvis
-  )
+# The natvis file lives in the Rhino SDK, which is not part of the public
+# opennurbs distribution, so guard on its presence.
+set(OPENNURBS_NATVIS "${CMAKE_CURRENT_SOURCE_DIR}/../rhino4/SDK/Visualizers/opennurbs.natvis")
+if (MSVC AND EXISTS "${OPENNURBS_NATVIS}")
+  target_sources(OpenNURBS PRIVATE ${OPENNURBS_NATVIS})
+  target_link_options(OpenNURBS PRIVATE /NATVIS:${OPENNURBS_NATVIS})
 endif()
 
 target_include_directories(OpenNURBS PUBLIC .)

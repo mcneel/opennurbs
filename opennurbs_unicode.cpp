@@ -2421,39 +2421,59 @@ int ON_ConvertWideCharToUTF8(
 {
   int rc;
 
+  // Each converter below stores its "next" pointer as its own element type. Passing
+  // sNextWideChar cast to that pointer type stores a const wchar_t* through another
+  // pointer type: undefined behavior (strict aliasing). Optimized LTO builds drop the
+  // store and the caller sees nullptr (RH3DM-171: empty name hashes on Linux).
+
   switch(sizeof(sWideChar[0]))
   {
   case sizeof(char):
     // assume wchar_t strings are UTF-8 encoded
-    rc = ON_ConvertUTF8ToUTF8(
-            bTestByteOrder,
-            (const char*)sWideChar,sWideChar_count,
-            sUTF8,sUTF8_count,
-            error_status,error_mask,error_code_point,
-            (const char**)sNextWideChar
-            );
+    {
+      const char* next8 = (nullptr != sNextWideChar) ? (const char*)(*sNextWideChar) : nullptr;
+      rc = ON_ConvertUTF8ToUTF8(
+              bTestByteOrder,
+              (const char*)sWideChar,sWideChar_count,
+              sUTF8,sUTF8_count,
+              error_status,error_mask,error_code_point,
+              (nullptr != sNextWideChar) ? &next8 : nullptr
+              );
+      if (nullptr != sNextWideChar)
+        *sNextWideChar = (const wchar_t*)next8;
+    }
     break;
 
   case sizeof(ON__UINT16):
     // assume wchar_t strings are UTF-16 encoded
-    rc = ON_ConvertUTF16ToUTF8(
-            bTestByteOrder,
-            (const ON__UINT16*)sWideChar,sWideChar_count,
-            sUTF8,sUTF8_count,
-            error_status,error_mask,error_code_point,
-            (const ON__UINT16**)sNextWideChar
-            );
+    {
+      const ON__UINT16* next16 = (nullptr != sNextWideChar) ? (const ON__UINT16*)(*sNextWideChar) : nullptr;
+      rc = ON_ConvertUTF16ToUTF8(
+              bTestByteOrder,
+              (const ON__UINT16*)sWideChar,sWideChar_count,
+              sUTF8,sUTF8_count,
+              error_status,error_mask,error_code_point,
+              (nullptr != sNextWideChar) ? &next16 : nullptr
+              );
+      if (nullptr != sNextWideChar)
+        *sNextWideChar = (const wchar_t*)next16;
+    }
     break;
 
   case sizeof(ON__UINT32):
     // assume wchar_t strings are UTF-32 encoded
-    rc = ON_ConvertUTF32ToUTF8(
-            bTestByteOrder,
-            (const ON__UINT32*)sWideChar,sWideChar_count,
-            sUTF8,sUTF8_count,
-            error_status,error_mask,error_code_point,
-            (const ON__UINT32**)sNextWideChar
-            );
+    {
+      const ON__UINT32* next32 = (nullptr != sNextWideChar) ? (const ON__UINT32*)(*sNextWideChar) : nullptr;
+      rc = ON_ConvertUTF32ToUTF8(
+              bTestByteOrder,
+              (const ON__UINT32*)sWideChar,sWideChar_count,
+              sUTF8,sUTF8_count,
+              error_status,error_mask,error_code_point,
+              (nullptr != sNextWideChar) ? &next32 : nullptr
+              );
+      if (nullptr != sNextWideChar)
+        *sNextWideChar = (const wchar_t*)next32;
+    }
     break;
 
   default:
@@ -2478,39 +2498,59 @@ int ON_ConvertWideCharToUTF16(
 {
   int rc;
 
+  // Each converter below stores its "next" pointer as its own element type. Passing
+  // sNextWideChar cast to that pointer type stores a const wchar_t* through another
+  // pointer type: undefined behavior (strict aliasing). Optimized LTO builds drop the
+  // store and the caller sees nullptr (RH3DM-171: empty name hashes on Linux).
+
   switch(sizeof(sWideChar[0]))
   {
   case sizeof(char):
     // assume wchar_t strings are UTF-8 encoded
-    rc = ON_ConvertUTF8ToUTF16(
-            bTestByteOrder,
-            (const char*)sWideChar,sWideChar_count,
-            (ON__UINT16*)sUTF16,sUTF16_count,
-            error_status,error_mask,error_code_point,
-            (const char**)sNextWideChar
-            );
+    {
+      const char* next8 = (nullptr != sNextWideChar) ? (const char*)(*sNextWideChar) : nullptr;
+      rc = ON_ConvertUTF8ToUTF16(
+              bTestByteOrder,
+              (const char*)sWideChar,sWideChar_count,
+              (ON__UINT16*)sUTF16,sUTF16_count,
+              error_status,error_mask,error_code_point,
+              (nullptr != sNextWideChar) ? &next8 : nullptr
+              );
+      if (nullptr != sNextWideChar)
+        *sNextWideChar = (const wchar_t*)next8;
+    }
     break;
 
   case sizeof(ON__UINT16):
     // assume wchar_t strings are UTF-16 encoded
-    rc = ON_ConvertUTF16ToUTF16(
-            bTestByteOrder,
-            (const ON__UINT16*)sWideChar,sWideChar_count,
-            (ON__UINT16*)sUTF16,sUTF16_count,
-            error_status,error_mask,error_code_point,
-            (const ON__UINT16**)sNextWideChar
-            );
+    {
+      const ON__UINT16* next16 = (nullptr != sNextWideChar) ? (const ON__UINT16*)(*sNextWideChar) : nullptr;
+      rc = ON_ConvertUTF16ToUTF16(
+              bTestByteOrder,
+              (const ON__UINT16*)sWideChar,sWideChar_count,
+              (ON__UINT16*)sUTF16,sUTF16_count,
+              error_status,error_mask,error_code_point,
+              (nullptr != sNextWideChar) ? &next16 : nullptr
+              );
+      if (nullptr != sNextWideChar)
+        *sNextWideChar = (const wchar_t*)next16;
+    }
     break;
 
   case sizeof(ON__UINT32):
     // assume wchar_t strings are UTF-32 encoded
-    rc = ON_ConvertUTF32ToUTF16(
-            bTestByteOrder,
-            (const ON__UINT32*)sWideChar,sWideChar_count,
-            (ON__UINT16*)sUTF16,sUTF16_count,
-            error_status,error_mask,error_code_point,
-            (const ON__UINT32**)sNextWideChar
-            );
+    {
+      const ON__UINT32* next32 = (nullptr != sNextWideChar) ? (const ON__UINT32*)(*sNextWideChar) : nullptr;
+      rc = ON_ConvertUTF32ToUTF16(
+              bTestByteOrder,
+              (const ON__UINT32*)sWideChar,sWideChar_count,
+              (ON__UINT16*)sUTF16,sUTF16_count,
+              error_status,error_mask,error_code_point,
+              (nullptr != sNextWideChar) ? &next32 : nullptr
+              );
+      if (nullptr != sNextWideChar)
+        *sNextWideChar = (const wchar_t*)next32;
+    }
     break;
 
   default:
@@ -2535,39 +2575,59 @@ int ON_ConvertWideCharToUTF32(
 {
   int rc;
 
+  // Each converter below stores its "next" pointer as its own element type. Passing
+  // sNextWideChar cast to that pointer type stores a const wchar_t* through another
+  // pointer type: undefined behavior (strict aliasing). Optimized LTO builds drop the
+  // store and the caller sees nullptr (RH3DM-171: empty name hashes on Linux).
+
   switch(sizeof(sWideChar[0]))
   {
   case sizeof(char):
     // assume wchar_t strings are UTF-8 encoded
-    rc = ON_ConvertUTF8ToUTF32(
-            bTestByteOrder,
-            (const char*)sWideChar,sWideChar_count,
-            sUTF32,sUTF32_count,
-            error_status,error_mask,error_code_point,
-            (const char**)sNextWideChar
-            );
+    {
+      const char* next8 = (nullptr != sNextWideChar) ? (const char*)(*sNextWideChar) : nullptr;
+      rc = ON_ConvertUTF8ToUTF32(
+              bTestByteOrder,
+              (const char*)sWideChar,sWideChar_count,
+              sUTF32,sUTF32_count,
+              error_status,error_mask,error_code_point,
+              (nullptr != sNextWideChar) ? &next8 : nullptr
+              );
+      if (nullptr != sNextWideChar)
+        *sNextWideChar = (const wchar_t*)next8;
+    }
     break;
 
   case sizeof(ON__UINT16):
     // assume wchar_t strings are UTF-16 encoded
-    rc = ON_ConvertUTF16ToUTF32(
-            bTestByteOrder,
-            (const ON__UINT16*)sWideChar,sWideChar_count,
-            sUTF32,sUTF32_count,
-            error_status,error_mask,error_code_point,
-            (const ON__UINT16**)sNextWideChar
-            );
+    {
+      const ON__UINT16* next16 = (nullptr != sNextWideChar) ? (const ON__UINT16*)(*sNextWideChar) : nullptr;
+      rc = ON_ConvertUTF16ToUTF32(
+              bTestByteOrder,
+              (const ON__UINT16*)sWideChar,sWideChar_count,
+              sUTF32,sUTF32_count,
+              error_status,error_mask,error_code_point,
+              (nullptr != sNextWideChar) ? &next16 : nullptr
+              );
+      if (nullptr != sNextWideChar)
+        *sNextWideChar = (const wchar_t*)next16;
+    }
     break;
 
   case sizeof(ON__UINT32):
     // assume wchar_t strings are UTF-32 encoded
-    rc = ON_ConvertUTF32ToUTF32(
-            bTestByteOrder,
-            (const ON__UINT32*)sWideChar,sWideChar_count,
-            sUTF32,sUTF32_count,
-            error_status,error_mask,error_code_point,
-            (const ON__UINT32**)sNextWideChar
-            );
+    {
+      const ON__UINT32* next32 = (nullptr != sNextWideChar) ? (const ON__UINT32*)(*sNextWideChar) : nullptr;
+      rc = ON_ConvertUTF32ToUTF32(
+              bTestByteOrder,
+              (const ON__UINT32*)sWideChar,sWideChar_count,
+              sUTF32,sUTF32_count,
+              error_status,error_mask,error_code_point,
+              (nullptr != sNextWideChar) ? &next32 : nullptr
+              );
+      if (nullptr != sNextWideChar)
+        *sNextWideChar = (const wchar_t*)next32;
+    }
      break;
 
   default:

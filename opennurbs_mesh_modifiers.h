@@ -296,6 +296,7 @@ public:
   virtual bool GetDescription(ON_wString& s) override;
   virtual void SetToDefaults(void) const override;
   virtual void ReportVersionError(void) const override;
+  virtual bool Transform(const ON_Xform& xform) override;
 };
 
 class ON_CLASS ON_EdgeSoftening : public ON_MeshModifier

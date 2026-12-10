@@ -75,7 +75,10 @@ bool ON_CompressStream::Begin()
   struct ON_ZlibImplementation* imp = (struct ON_ZlibImplementation*)onmalloc(sizeof(*imp));
   memset(&imp->m_strm,0,sizeof(imp->m_strm));
 
-  if ( Z_OK != deflateInit( &imp->m_strm, Z_BEST_COMPRESSION ) )
+  // 12 November 2026 Luis Fraguada
+  // Level 6 (zlib default) instead of 9: writes about 3-4x faster, output about 0.1-0.2% larger.
+  // Readers are unaffected; inflate does not depend on the level.
+  if ( Z_OK != deflateInit( &imp->m_strm, Z_DEFAULT_COMPRESSION ) )
   {
     onfree(imp);
     return false;

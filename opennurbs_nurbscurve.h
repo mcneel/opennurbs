@@ -168,6 +168,30 @@ public:
           );
 
   // Description:
+  //   Create a clamped, non-rational NURBS curve that passes through
+  //   every point (global interpolation, The NURBS Book, algorithm A9.1).
+  //   Knots are placed by averaging the point parameters. The curve has
+  //   one control point per input point and domain [0,1].
+  // Parameters:
+  //   degree - [in] (>=1) curve degree
+  //   point_count - [in] (>degree) number of points
+  //   points - [in] points to interpolate. Consecutive points must be distinct.
+  //   bCentripetal - [in] true to parameterize points by the square root of
+  //       chord length (centripetal), false to parameterize by chord length.
+  //   nurbs_curve - [in] If not nullptr, this curve will be used and returned.
+  //       If unsuccessful, this curve is destroyed.
+  // Returns:
+  //   Pointer to the interpolating curve. Returns nullptr if failure.
+  //   If nurbs_curve is nullptr, the caller must delete the returned curve.
+  static ON_NurbsCurve* CreateInterpolatedCurve(
+    int degree,
+    int point_count,
+    const ON_3dPoint* points,
+    bool bCentripetal,
+    ON_NurbsCurve* nurbs_curve
+  );
+
+  // Description:
   //   Deallocate knot and cv memory.  Zeros all fields.
   void Destroy();
 

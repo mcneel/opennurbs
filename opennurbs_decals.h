@@ -311,6 +311,9 @@ public:
   // Construct for read-only access to the decal information on the attributes.
   ON_DecalObjectAttributesWrapper(const ON_3dmObjectAttributes& a);
 
+  // Destructor
+  ~ON_DecalObjectAttributesWrapper();
+
   // Results for AddDecal().
   enum class AddDecalResults
   {

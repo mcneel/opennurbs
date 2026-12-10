@@ -28,8 +28,10 @@
 // ALB 2026.10.31 RH-99762 One lock for every ON_FontList call, because lookups sort the shared lists.
 static std::recursive_mutex& ON_Internal_FontListMutex()
 {
-  // Never deleted, so font calls made during exit can still lock it.
-  static std::recursive_mutex* font_list_mutex = new std::recursive_mutex();
+  // Never destroyed, so font calls made during exit can still lock it. Constructed in
+  // static storage rather than on the heap, so leak checkers have no block to report.
+  alignas(std::recursive_mutex) static unsigned char font_list_mutex_storage[sizeof(std::recursive_mutex)];
+  static std::recursive_mutex* font_list_mutex = ::new (font_list_mutex_storage) std::recursive_mutex();
   return *font_list_mutex;
 }
 

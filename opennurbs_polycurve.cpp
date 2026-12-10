@@ -2759,7 +2759,8 @@ bool ON_PolyCurve::Prepend( ON_Curve* c )
 
 bool ON_PolyCurve::Append( ON_Curve* c )
 {
-	DestroyCurveTree();
+  // ALB 2026.11.18 RH-100002 Clears only this curve's tree, not every segment's.
+  ON_Curve::DestroyRuntimeCache(true);
   return Insert( Count(), c );
 }
 
@@ -2931,34 +2932,46 @@ int ON_PolyCurve::GetNurbForm(
   if ( si0 >= si1 )
     return 0;
   {
-    ON_NurbsCurve c;
+    // ALB 2026.11.18 RH-100002 Joins the segments in pairs instead of one at a time.
+    ON_ClassArray<ON_NurbsCurve> pieces( si1 - si0 );
     int i, rci;
     for ( i = si0; i < si1; i++ ) {
       if ( !m_segment[i] )
         return 0;
-      if ( i == si0 ) {
-        rc = m_segment[i]->GetNurbForm( nurb, tol, nullptr );
-        if ( rc < 1 )
-          return rc;
-        nurb.SetDomain( m_t[i], m_t[i+1] );
-      }
-      else {
-        rci = m_segment[i]->GetNurbForm( c, tol, nullptr );
-        if ( rci < 1 )
-          return rci;
-        else if ( rc < rci )
-          rc = rci;
-        c.SetDomain( m_t[i], m_t[i+1] );
-        ON_3dPoint PEnd = nurb.PointAtEnd();
+      ON_NurbsCurve& c = pieces.AppendNew();
+      rci = m_segment[i]->GetNurbForm( c, tol, nullptr );
+      if ( rci < 1 )
+        return rci;
+      else if ( rc < rci )
+        rc = rci;
+      c.SetDomain( m_t[i], m_t[i+1] );
+      if ( i > si0 ) {
+        ON_NurbsCurve& prev = pieces[pieces.Count()-2];
+        ON_3dPoint PEnd = prev.PointAtEnd();
         ON_3dPoint PStart = c.PointAtStart();
         ON_3dPoint P = 0.5*(PEnd+PStart);
-        nurb.SetEndPoint(P);
+        prev.SetEndPoint(P);
         c.SetStartPoint(P);
-        if ( !nurb.Append( c ) )
-          return 0;
-        c.Destroy();
+        // ALB 2026.11.19 RH-100002 Scales weights here, in segment order, so the pairwise joins never rescale.
+        const double w = prev.Weight( prev.CVCount()-1 ) / c.Weight( 0 );
+        if ( w != 1.0 && ( c.IsRational() || c.MakeRational() ) ) {
+          for ( int k = 0; k < c.CVCount(); k++ ) {
+            double* cv = c.CV(k);
+            for ( int d = 0; d < c.CVSize(); d++ )
+              cv[d] *= w;
+          }
+        }
       }
     }
+    const int count = pieces.Count();
+    for ( int step = 1; step < count; step *= 2 ) {
+      for ( i = 0; i + step < count; i += 2*step ) {
+        if ( !pieces[i].Append( pieces[i+step] ) )
+          return 0;
+        pieces[i+step].Destroy();
+      }
+    }
+    nurb = std::move( pieces[0] );
   }
 
   if ( subdomain )

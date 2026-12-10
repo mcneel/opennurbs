@@ -92,7 +92,7 @@ public:
     the first face in the brep.  If there are inner profiles, 
     additional brep faces are created for each profile.  If the
     outer profile is closed, then end caps are added as the last
-    two faces in the brep.
+    two faces in the brep.  Same as BrepForm(brep, true).
   Parameters:
     brep - [in]
       If the brep pointer is not null, then the brep form is constructed
@@ -118,8 +118,9 @@ public:
       in brep.  If the brep pointer is null, then an ON_Brep is allocated
       on the heap.
     bSmoothFaces - [in]
-      If true and the profiles have kinks, then the faces corresponding
-      to those profiles are split so they will be G1.
+      If true, the faces are split wherever a profile has a kink or a
+      curvature discontinuity, such as where a line joins an arc
+      tangentially.  See ON_Extrusion::GetProfileKinkParameters().
   Returns:
     If successful, a pointer to the brep form.  If unsuccessful, null.
   */
@@ -156,8 +157,7 @@ public:
     brep_form - [in]
       brep created by ON_Extrusion::BrepForm()
     bSmoothFaces - [in]
-      If true and the profiles have kinks, then the faces corresponding
-      to those profiles are split so they will be G1.
+      The value passed to BrepForm() when brep_form was created.
     brep_ci - [out]
     profile_subdomain - [out]
       The subdomain of the profile that contributes to the brep form component index
@@ -768,11 +768,13 @@ public:
 
   /*
   Description:
-    Get the parameters where a profile curve has kinks.
+    Get the parameters where a profile curve has kinks or
+    curvature discontinuities (ON::continuity::Gsmooth_continuous).
   Parameters:
     profile_index - [in]
     profile_kink_parameters - [out]
-      parameters at internal kinks are appended to this array.
+      parameters at internal kinks and curvature discontinuities
+      are appended to this array.
   Returns:
     Number of parameters appended to profile_kink_parameters[]
   Remarks:
@@ -786,7 +788,8 @@ public:
   Parameters:
     profile_index - [in]
   Returns:
-    True if the profile has at least one kink.
+    True if the profile has at least one kink or curvature
+    discontinuity. See ON_Extrusion::GetProfileKinkParameters().
   */
   bool ProfileIsKinked( int profile_index ) const;
 

@@ -1335,38 +1335,26 @@ public:
     bBasePathIncludesFileName - [in]
       True if base_path contains a file name that must be removed to get a directory path.
     first_choice - [in]
-      When multiple files are found in different locations, the first_choice, second_choice,
-      third_choice, forth_choice, and fifth_choice parameters are used to select which file
-      is returned.
+      Ignored.
     second_choice - [in]
-      When multiple files are found in different locations, the first_choice, second_choice,
-      third_choice, forth_choice, and fifth_choice parameters are used to select which file
-      is returned.
+      Ignored.
     third_choice - [in]
-      When multiple files are found in different locations, the first_choice, second_choice,
-      third_choice, forth_choice, and fifth_choice parameters are used to select which file
-      is returned.
+      Ignored.
     forth_choice - [in]
-      When multiple files are found in different locations, the first_choice, second_choice,
-      third_choice, forth_choice, and fifth_choice parameters are used to select which file
-      is returned.
+      Ignored.
     fifth_choice - [in]
-      When multiple files are found in different locations, the first_choice, second_choice,
-      third_choice, forth_choice, and fifth_choice parameters are used to select which file
-      is returned.
+      Ignored.
     full_path - [out]
       A full path to a file that exists.
-      If FullPath() and base_path+RelativePath() resolve to different files, 
-      the content hash information is used to select the file.
   Returns:
     If the file is found, then the returned ON_FileReference::FindFilePreference enum value
     indicates why it was selected.
     If the file is not found, then ON_FileReference::FindFilePreference::None is returned
     and full_path is empty.
   Remarks:
-    The locations FullPath(), base_path+RelativePath(), and base_path+FileName() are tested.
-    If multiple files are found, first_choice, second_choice, third_choice, forth_choice,
-    and fifth_choice are used to select which file is returned.
+    The locations are tested in this order, and the first file that exists is returned:
+    FullPath(), base_path+RelativePath(), base_path+FileName().
+    Content hashes are not compared.
   */
   ON_FileReference::FindFilePreference FindFile(
     const wchar_t* base_path,
@@ -1395,11 +1383,9 @@ public:
     If the file is not found, then ON_FileReference::FindFilePreference::None is returned
     and full_path is empty.
   Remarks:
-    The locations FullPath(), base_path+RelativePath(), and base_path+FileName() are tested.
-    If multiple files are found, the returned file is selected in the order
-    relative path, full path, content match, base path and most recently modified.
-    If you prefer a different order, use the version of ON_FileReference::FindFile
-    with 5 ON_FileReference::FindFilePreference parameters.
+    The locations are tested in this order, and the first file that exists is returned:
+    FullPath(), base_path+RelativePath(), base_path+FileName().
+    Content hashes are not compared.
   */
   ON_FileReference::FindFilePreference FindFile(
     const wchar_t* base_path,

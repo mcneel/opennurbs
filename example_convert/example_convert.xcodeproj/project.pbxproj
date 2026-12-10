@@ -7,15 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		1D41D1B01EE090EF00EB94A6 /* example_convert.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1D41D1AF1EE090EF00EB94A6 /* example_convert.cpp */; };
-		1D41D1CD1EE09FFB00EB94A6 /* libopennurbs_public.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 1D41D1CC1EE09FFB00EB94A6 /* libopennurbs_public.a */; };
-		1D41D1CF1EE09FFF00EB94A6 /* libopennurbs_public_freetype.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 1D41D1CE1EE09FFF00EB94A6 /* libopennurbs_public_freetype.a */; };
-		1D41D1D11EE0A00500EB94A6 /* libopennurbs_public_zlib.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 1D41D1D01EE0A00500EB94A6 /* libopennurbs_public_zlib.a */; };
-		1D77E38F1EE20FD000994B0B /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1D77E38E1EE20FD000994B0B /* Cocoa.framework */; };
+		8C66575460830F8DEAA89BF0 /* example_convert.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 35C84C18409B37666F40B409 /* example_convert.cpp */; };
+		709FAE7640DD37EA5D5CA0AF /* libopennurbs_public.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 0FACC707941EADF67B6ED254 /* libopennurbs_public.a */; };
+		AF2C940A004A02CC540D1ADB /* libopennurbs_public_zlib.a in Frameworks */ = {isa = PBXBuildFile; fileRef = C908074CB4190B1B0F691E40 /* libopennurbs_public_zlib.a */; };
+		393002284C9BCF62FD23CF3C /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4A8E744C224937561FAD4C43 /* Cocoa.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		1D41D18E1EE08F4D00EB94A6 /* CopyFiles */ = {
+		6AC7633726C9DFBF4E77AE10 /* CopyFiles */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = /usr/share/man/man1/;
@@ -27,53 +26,50 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		1D41D1901EE08F4D00EB94A6 /* example_convert */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = example_convert; sourceTree = BUILT_PRODUCTS_DIR; };
-		1D41D1AF1EE090EF00EB94A6 /* example_convert.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = example_convert.cpp; sourceTree = "<group>"; };
-		1D41D1CC1EE09FFB00EB94A6 /* libopennurbs_public.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libopennurbs_public.a; path = ../build/Debug/libopennurbs_public.a; sourceTree = "<group>"; };
-		1D41D1CE1EE09FFF00EB94A6 /* libopennurbs_public_freetype.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libopennurbs_public_freetype.a; path = ../freetype263/build/Debug/libopennurbs_public_freetype.a; sourceTree = "<group>"; };
-		1D41D1D01EE0A00500EB94A6 /* libopennurbs_public_zlib.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libopennurbs_public_zlib.a; path = ../zlib/build/Debug/libopennurbs_public_zlib.a; sourceTree = "<group>"; };
-		1D77E38E1EE20FD000994B0B /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
+		D9202250B5964AC18F7134EE /* example_convert */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = example_convert; sourceTree = BUILT_PRODUCTS_DIR; };
+		35C84C18409B37666F40B409 /* example_convert.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = example_convert.cpp; sourceTree = "<group>"; };
+		0FACC707941EADF67B6ED254 /* libopennurbs_public.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libopennurbs_public.a; path = ../build/Debug/libopennurbs_public.a; sourceTree = "<group>"; };
+		C908074CB4190B1B0F691E40 /* libopennurbs_public_zlib.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libopennurbs_public_zlib.a; path = ../zlib/build/Debug/libopennurbs_public_zlib.a; sourceTree = "<group>"; };
+		4A8E744C224937561FAD4C43 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		1D41D18D1EE08F4D00EB94A6 /* Frameworks */ = {
+		5A8CEF2D65BF888E5DA1BA2B /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				1D77E38F1EE20FD000994B0B /* Cocoa.framework in Frameworks */,
-				1D41D1D11EE0A00500EB94A6 /* libopennurbs_public_zlib.a in Frameworks */,
-				1D41D1CF1EE09FFF00EB94A6 /* libopennurbs_public_freetype.a in Frameworks */,
-				1D41D1CD1EE09FFB00EB94A6 /* libopennurbs_public.a in Frameworks */,
+				393002284C9BCF62FD23CF3C /* Cocoa.framework in Frameworks */,
+				AF2C940A004A02CC540D1ADB /* libopennurbs_public_zlib.a in Frameworks */,
+				709FAE7640DD37EA5D5CA0AF /* libopennurbs_public.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		1D41D1871EE08F4D00EB94A6 = {
+		D7025A1CF4CD80022C0CC84F = {
 			isa = PBXGroup;
 			children = (
-				1D41D1AF1EE090EF00EB94A6 /* example_convert.cpp */,
-				1D41D1911EE08F4D00EB94A6 /* Products */,
-				1D41D1CB1EE09FFA00EB94A6 /* Frameworks */,
+				35C84C18409B37666F40B409 /* example_convert.cpp */,
+				7E733C3CE6BE3A015B5F8B9E /* Products */,
+				130115E52020D94A75332EE4 /* Frameworks */,
 			);
 			sourceTree = "<group>";
 		};
-		1D41D1911EE08F4D00EB94A6 /* Products */ = {
+		7E733C3CE6BE3A015B5F8B9E /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				1D41D1901EE08F4D00EB94A6 /* example_convert */,
+				D9202250B5964AC18F7134EE /* example_convert */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		1D41D1CB1EE09FFA00EB94A6 /* Frameworks */ = {
+		130115E52020D94A75332EE4 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				1D77E38E1EE20FD000994B0B /* Cocoa.framework */,
-				1D41D1D01EE0A00500EB94A6 /* libopennurbs_public_zlib.a */,
-				1D41D1CE1EE09FFF00EB94A6 /* libopennurbs_public_freetype.a */,
-				1D41D1CC1EE09FFB00EB94A6 /* libopennurbs_public.a */,
+				4A8E744C224937561FAD4C43 /* Cocoa.framework */,
+				C908074CB4190B1B0F691E40 /* libopennurbs_public_zlib.a */,
+				0FACC707941EADF67B6ED254 /* libopennurbs_public.a */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -81,13 +77,13 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		1D41D18F1EE08F4D00EB94A6 /* example_convert */ = {
+		B0614A44486C7E45EF52E1B6 /* example_convert */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 1D41D1971EE08F4D00EB94A6 /* Build configuration list for PBXNativeTarget "example_convert" */;
+			buildConfigurationList = C4E86D9863F9B401B9747259 /* Build configuration list for PBXNativeTarget "example_convert" */;
 			buildPhases = (
-				1D41D18C1EE08F4D00EB94A6 /* Sources */,
-				1D41D18D1EE08F4D00EB94A6 /* Frameworks */,
-				1D41D18E1EE08F4D00EB94A6 /* CopyFiles */,
+				92EFA6D275D8A259DF0BEB19 /* Sources */,
+				5A8CEF2D65BF888E5DA1BA2B /* Frameworks */,
+				6AC7633726C9DFBF4E77AE10 /* CopyFiles */,
 			);
 			buildRules = (
 			);
@@ -95,60 +91,60 @@
 			);
 			name = example_convert;
 			productName = example_convert;
-			productReference = 1D41D1901EE08F4D00EB94A6 /* example_convert */;
+			productReference = D9202250B5964AC18F7134EE /* example_convert */;
 			productType = "com.apple.product-type.tool";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		1D41D1881EE08F4D00EB94A6 /* Project object */ = {
+		052584D3D95F48C6C246F200 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				LastUpgradeCheck = 0830;
 				ORGANIZATIONNAME = "OpenNURBS 3dm File IO Toolkit";
 				TargetAttributes = {
-					1D41D18F1EE08F4D00EB94A6 = {
+					B0614A44486C7E45EF52E1B6 = {
 						CreatedOnToolsVersion = 8.3.2;
 						ProvisioningStyle = Automatic;
 					};
 				};
 			};
-			buildConfigurationList = 1D41D18B1EE08F4D00EB94A6 /* Build configuration list for PBXProject "example_convert" */;
+			buildConfigurationList = 76EB7EE3E5249C4876E21DA6 /* Build configuration list for PBXProject "example_convert" */;
 			compatibilityVersion = "Xcode 3.2";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
 			);
-			mainGroup = 1D41D1871EE08F4D00EB94A6;
-			productRefGroup = 1D41D1911EE08F4D00EB94A6 /* Products */;
+			mainGroup = D7025A1CF4CD80022C0CC84F;
+			productRefGroup = 7E733C3CE6BE3A015B5F8B9E /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				1D41D18F1EE08F4D00EB94A6 /* example_convert */,
+				B0614A44486C7E45EF52E1B6 /* example_convert */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXSourcesBuildPhase section */
-		1D41D18C1EE08F4D00EB94A6 /* Sources */ = {
+		92EFA6D275D8A259DF0BEB19 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				1D41D1B01EE090EF00EB94A6 /* example_convert.cpp in Sources */,
+				8C66575460830F8DEAA89BF0 /* example_convert.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		1D41D1951EE08F4D00EB94A6 /* Debug */ = {
+		513F490271C06DF8A8ED72BB /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
-				CLANG_CXX_LANGUAGE_STANDARD = "gnu++0x";
+				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
 				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
@@ -190,13 +186,13 @@
 			};
 			name = Debug;
 		};
-		1D41D1961EE08F4D00EB94A6 /* Release */ = {
+		7C4ECC495BA80DC4982D0426 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
-				CLANG_CXX_LANGUAGE_STANDARD = "gnu++0x";
+				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
 				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
@@ -231,7 +227,7 @@
 			};
 			name = Release;
 		};
-		1D41D1981EE08F4D00EB94A6 /* Debug */ = {
+		50D09B5CE916DC35B637CF5D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				GCC_INPUT_FILETYPE = sourcecode.cpp.objcpp;
@@ -239,7 +235,7 @@
 			};
 			name = Debug;
 		};
-		1D41D1991EE08F4D00EB94A6 /* Release */ = {
+		C195B357819636D3FDCAFFB6 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				GCC_INPUT_FILETYPE = sourcecode.cpp.objcpp;
@@ -250,25 +246,25 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		1D41D18B1EE08F4D00EB94A6 /* Build configuration list for PBXProject "example_convert" */ = {
+		76EB7EE3E5249C4876E21DA6 /* Build configuration list for PBXProject "example_convert" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				1D41D1951EE08F4D00EB94A6 /* Debug */,
-				1D41D1961EE08F4D00EB94A6 /* Release */,
+				513F490271C06DF8A8ED72BB /* Debug */,
+				7C4ECC495BA80DC4982D0426 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		1D41D1971EE08F4D00EB94A6 /* Build configuration list for PBXNativeTarget "example_convert" */ = {
+		C4E86D9863F9B401B9747259 /* Build configuration list for PBXNativeTarget "example_convert" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				1D41D1981EE08F4D00EB94A6 /* Debug */,
-				1D41D1991EE08F4D00EB94A6 /* Release */,
+				50D09B5CE916DC35B637CF5D /* Debug */,
+				C195B357819636D3FDCAFFB6 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
 	};
-	rootObject = 1D41D1881EE08F4D00EB94A6 /* Project object */;
+	rootObject = 052584D3D95F48C6C246F200 /* Project object */;
 }

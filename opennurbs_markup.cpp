@@ -94,6 +94,15 @@ bool ON_Markup::IsValid(ON_TextLog* text_log) const
 void ON_Markup::Dump(ON_TextLog& dump) const
 {
   ON_ModelComponent::Dump(dump);
+  dump.Print(L"View type: %ls\n", IsPageView() ? L"page" : L"model");
+  dump.Print(L"Comments: %ls\n", static_cast<const wchar_t*>(Comments()));
+  RevisionHistory().Dump(dump);
+  const ON_WindowsBitmap& bitmap = BackgroundBitmap();
+  dump.Print("Background bitmap: %d x %d pixels, %d bits per pixel\n", bitmap.Width(), bitmap.Height(), bitmap.BitsPerPixel());
+  dump.Print("Viewport:\n");
+  dump.PushIndent();
+  Viewport().Dump(dump);
+  dump.PopIndent();
 }
 
 // This enum is patterned off of ON_3dmObjectAttributeTypeCode
@@ -404,4 +413,147 @@ void ON_Markup::SetComments(const wchar_t* comments)
   EnsureMarkupPrivate();
   m_private->m_comments = comments;
   IncrementContentVersionNumber();
+}
+
+static const wchar_t* const ON_MarkupEraserKey = L"RhMarkupEraser";
+static const wchar_t* const ON_MarkupEraserRefKeyPrefix = L"RhMarkupEraserRef:";
+
+static ON_wString ON_MarkupEraserRefKey(const ON_UUID& eraser_id)
+{
+  ON_wString id;
+  ON_UuidToString(eraser_id, id);
+  ON_wString key = ON_MarkupEraserRefKeyPrefix;
+  key += id;
+  return key;
+}
+
+static ON_wString ON_MarkupEraserXformToString(const ON_Xform& xform)
+{
+  ON_wString s;
+  ON_wString piece;
+  for (int r = 0; r < 4; r++)
+  {
+    for (int c = 0; c < 4; c++)
+    {
+      piece.Format((0 == r && 0 == c) ? L"%.17g" : L" %.17g", xform.m_xform[r][c]);
+      s += piece;
+    }
+  }
+  return s;
+}
+
+static bool ON_MarkupEraserXformFromString(const ON_wString& s, ON_Xform& xform)
+{
+  const wchar_t* p = static_cast<const wchar_t*>(s);
+  for (int r = 0; r < 4; r++)
+  {
+    for (int c = 0; c < 4; c++)
+    {
+      // ON_wString::ToNumber does not skip leading whitespace.
+      while (nullptr != p && (L' ' == *p || L'\t' == *p))
+        ++p;
+      p = ON_wString::ToNumber(p, 0.0, &xform.m_xform[r][c]);
+      if (nullptr == p)
+        return false;
+    }
+  }
+  return true;
+}
+
+bool ON_Markup::IsEraser(const ON_3dmObjectAttributes& attributes)
+{
+  ON_wString value;
+  return attributes.GetUserString(ON_MarkupEraserKey, value);
+}
+
+bool ON_Markup::SetEraser(ON_3dmObjectAttributes& attributes)
+{
+  return attributes.SetUserString(ON_MarkupEraserKey, L"1");
+}
+
+bool ON_Markup::EraserOrderHides(int eraser_display_order, int ink_display_order)
+{
+  return eraser_display_order > ink_display_order;
+}
+
+bool ON_Markup::EraserHidesInPlace(const ON_3dmObjectAttributes& eraser, const ON_3dmObjectAttributes& ink)
+{
+  const ON_UUID& markup_id = ink.MarkupId();
+  if (ON_UuidIsNil(markup_id) || eraser.MarkupId() != markup_id)
+    return false;
+  if (!EraserOrderHides(eraser.m_display_order, ink.m_display_order))
+    return false;
+  return IsEraser(eraser) && !IsEraser(ink);
+}
+
+int ON_Markup::GetEraserReferences(const ON_3dmObjectAttributes& ink, ON_SimpleArray<ON_UUID>& eraser_ids, ON_SimpleArray<ON_Xform>& eraser_xforms)
+{
+  eraser_ids.SetCount(0);
+  eraser_xforms.SetCount(0);
+  ON_ClassArray<ON_UserString> strings;
+  if (ink.GetUserStrings(strings) < 1)
+    return 0;
+  const int prefix_length = (int)wcslen(ON_MarkupEraserRefKeyPrefix);
+  for (int i = 0; i < strings.Count(); i++)
+  {
+    const ON_wString& key = strings[i].m_key;
+    if (key.Length() <= prefix_length || 0 != wcsncmp(static_cast<const wchar_t*>(key), ON_MarkupEraserRefKeyPrefix, prefix_length))
+      continue;
+    const ON_UUID eraser_id = ON_UuidFromString(static_cast<const wchar_t*>(key) + prefix_length);
+    ON_Xform xform;
+    if (ON_UuidIsNil(eraser_id) || !ON_MarkupEraserXformFromString(strings[i].m_string_value, xform))
+      continue;
+    eraser_ids.Append(eraser_id);
+    eraser_xforms.Append(xform);
+  }
+  return eraser_ids.Count();
+}
+
+bool ON_Markup::HasEraserReference(const ON_3dmObjectAttributes& ink, const ON_UUID& eraser_id)
+{
+  ON_wString value;
+  return ink.GetUserString(ON_MarkupEraserRefKey(eraser_id), value);
+}
+
+bool ON_Markup::SetEraserReference(ON_3dmObjectAttributes& ink, const ON_UUID& eraser_id, const ON_Xform& eraser_xform)
+{
+  if (ON_UuidIsNil(eraser_id))
+    return false;
+  return ink.SetUserString(ON_MarkupEraserRefKey(eraser_id), ON_MarkupEraserXformToString(eraser_xform));
+}
+
+int ON_Markup::GetErasersHiding(const ON_3dmObjectAttributes& ink, const ON_SimpleArray<const ON_3dmObjectAttributes*>& objects, ON_SimpleArray<int>& eraser_indices, ON_SimpleArray<ON_Xform>& eraser_xforms)
+{
+  eraser_indices.SetCount(0);
+  eraser_xforms.SetCount(0);
+  if (IsEraser(ink))
+    return 0;
+
+  for (int i = 0; i < objects.Count(); i++)
+  {
+    if (nullptr != objects[i] && EraserHidesInPlace(*objects[i], ink))
+    {
+      eraser_indices.Append(i);
+      eraser_xforms.Append(ON_Xform::IdentityTransformation);
+    }
+  }
+
+  // A reference to an eraser that no longer exists hides nothing.
+  ON_SimpleArray<ON_UUID> ref_ids;
+  ON_SimpleArray<ON_Xform> ref_xforms;
+  GetEraserReferences(ink, ref_ids, ref_xforms);
+  for (int r = 0; r < ref_ids.Count(); r++)
+  {
+    for (int i = 0; i < objects.Count(); i++)
+    {
+      const ON_3dmObjectAttributes* eraser = objects[i];
+      if (nullptr != eraser && eraser->m_uuid == ref_ids[r] && eraser->MarkupId() == ink.MarkupId() && IsEraser(*eraser))
+      {
+        eraser_indices.Append(i);
+        eraser_xforms.Append(ref_xforms[r]);
+        break;
+      }
+    }
+  }
+  return eraser_indices.Count();
 }

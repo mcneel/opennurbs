@@ -745,6 +745,21 @@ void ON_TextContent::SyncDimensionTemplateToDimStyle(
   const ON_Font* baseline_font = m_private->m_dimension_template_font;
   const double baseline_height = m_private->m_dimension_template_text_height;
 
+  ON_TextRunArray& runs = m_private->m_dimension_template;
+
+  // Style settings no run overrides. The template is no longer built again
+  // from the user text when one of them changes, so they are applied here.
+  // RH-100749
+  runs.SetApplyKerning(style.UseKerning());
+  runs.SetLineSpaceScale(style.LineSpaceScale());
+  const double stack_scale = style.StackHeightScale();
+  for (int i = 0; i < runs.Count(); i++)
+  {
+    ON_TextRun* run = runs[i];
+    if (nullptr != run && run->IsStacked() == ON_TextRun::Stacked::kStacked)
+      run->SetStackFractionHeight(stack_scale);
+  }
+
   // The template was just built or adopted for this dim style, so its runs
   // already carry this font and height. Record them and change nothing.
   // Same when we have no baseline yet (a template restored from a file or by
@@ -767,7 +782,6 @@ void ON_TextContent::SyncDimensionTemplateToDimStyle(
   // from UserText() would pick up the new font and height too, but it would
   // flatten the authored runs to a string and drop run-only attributes such
   // as super/subscript (RH-96212).
-  ON_TextRunArray& runs = m_private->m_dimension_template;
   for (int i = 0; i < runs.Count(); i++)
   {
     ON_TextRun* run = runs[i];
@@ -2164,6 +2178,19 @@ bool ON_TextContent::ComposeText()
   return false;
 }
 
+// November 25, 2026 - Tim
+// Fix for https://mcneel.myjetbrains.com/youtrack/issue/RH-100693
+// Runs built without parsing left the default font at ON_Font::Default, so runs
+// in that font were written without one and read back in the dimstyle font.
+bool ON_TextContent::ComposeText(const ON_Font& default_font)
+{
+  const ON_Font* managed_font = default_font.ManagedFont();
+  if (nullptr == managed_font)
+    return false;
+  m_default_font = managed_font;
+  return ComposeText();
+}
+
 // Sets Run Bounding Box and Advance to Model units
 // Those sizes are still subject to scaling for display 
 // at annotative scales in details, etc.
@@ -2858,6 +2885,15 @@ bool ON_TextContent::MeasureTextRunArray(
               run_height = stacked_height;
           }
         }
+
+        // max_line_height anchors the first line for Top and Middle alignment, and
+        // that code takes the ink to start at the baseline and span the nominal text
+        // height. A stacked fraction also reaches below the baseline, so anchoring on
+        // its full extent pushed a text starting with a fraction down and off center
+        // (a dimension reading [[1/2]] sat on its dimension line). Keep the anchor on
+        // the nominal height; the taller extent only matters for the feed. RH-100430
+        if (max_line_height == 0.0)
+          max_line_height = run->TextHeight();
 
         if (run_height > line_height)
           line_height = run_height;   // Increase height if this is highest run so far in this line

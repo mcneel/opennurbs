@@ -415,6 +415,138 @@ bool ON_NurbsCurve::CreatePeriodicUniformNurbs(
   return rc;
 }
 
+// Chord-length or centripetal parameters, normalized to [0,1].
+static bool ON_Internal_GetFitParameters(
+  int point_count,
+  const ON_3dPoint* points,
+  bool bCentripetal,
+  ON_SimpleArray<double>& t
+)
+{
+  if (point_count < 2 || nullptr == points)
+    return false;
+  const int last = point_count - 1;
+
+  t.SetCount(0);
+  t.Reserve(point_count);
+  t.SetCount(point_count);
+  t[0] = 0.0;
+  for (int k = 1; k < point_count; k++)
+  {
+    double d = points[k].DistanceTo(points[k - 1]);
+    if (!(d > ON_ZERO_TOLERANCE))
+      return false; // coincident neighbors -> repeated parameter -> singular system
+    if (bCentripetal)
+      d = sqrt(d);
+    t[k] = t[k - 1] + d;
+  }
+  for (int k = 1; k < last; k++)
+    t[k] /= t[last];
+  t[last] = 1.0;
+  return true;
+}
+
+// The NURBS Book, A9.1. openNURBS knot index = textbook knot index - 1.
+static bool ON_Internal_InterpolateCurve(
+  int degree,
+  int point_count,
+  const ON_3dPoint* points,
+  bool bCentripetal,
+  ON_NurbsCurve& curve
+)
+{
+  const int order = degree + 1;
+  if (degree < 1 || point_count < order)
+    return false;
+
+  const int cv_count = point_count;
+  const int last = point_count - 1;
+
+  ON_SimpleArray<double> t;
+  if (!ON_Internal_GetFitParameters(point_count, points, bCentripetal, t))
+    return false;
+
+  // Knots by averaging (Eq. 9.8).
+  if (!curve.Create(3, false, order, cv_count))
+    return false;
+  const int knot_count = curve.KnotCount();
+  for (int i = 0; i < degree; i++)
+  {
+    curve.SetKnot(i, 0.0);
+    curve.SetKnot(knot_count - 1 - i, 1.0);
+  }
+  for (int j = 1; j <= last - degree; j++)
+  {
+    double s = 0.0;
+    for (int i = j; i < j + degree; i++)
+      s += t[i];
+    curve.SetKnot(j + degree - 1, s / degree);
+  }
+
+  // Collocation matrix. Clamped ends interpolate the end points exactly.
+  ON_Matrix M(point_count, cv_count);
+  M.Zero();
+  M[0][0] = 1.0;
+  M[last][last] = 1.0;
+
+  ON_SimpleArray<double> N(order * order); // ON_EvaluateNurbsBasis scratch
+  N.SetCount(order * order);
+  int span = 0;
+  for (int k = 1; k < last; k++)
+  {
+    span = ON_NurbsSpanIndex(order, cv_count, curve.m_knot, t[k], 0, span);
+    if (!ON_EvaluateNurbsBasis(order, curve.m_knot + span, t[k], N.Array()))
+      return false;
+    for (int m = 0; m < order; m++)
+      M[k][span + m] = N[m];
+  }
+
+  ON_SimpleArray<ON_3dPoint> B(point_count); // RowReduce overwrites the right-hand side
+  B.Append(point_count, points);
+  double pivot = 0.0;
+  // Tolerance 0.0: a nonzero tolerance also skips small row updates, which costs accuracy.
+  if (M.RowReduce(0.0, B.Array(), &pivot) != cv_count)
+    return false;
+  ON_SimpleArray<ON_3dPoint> P(cv_count);
+  P.SetCount(cv_count);
+  if (!M.BackSolve(ON_ZERO_TOLERANCE, point_count, B.Array(), P.Array()))
+    return false;
+
+  for (int i = 0; i < cv_count; i++)
+    curve.SetCV(i, P[i]);
+  return curve.IsValid();
+}
+
+ON_NurbsCurve* ON_NurbsCurve::CreateInterpolatedCurve(
+  int degree,
+  int point_count,
+  const ON_3dPoint* points,
+  bool bCentripetal,
+  ON_NurbsCurve* nurbs_curve
+)
+{
+  ON_NurbsCurve* rc = nullptr;
+  if (nullptr != nurbs_curve)
+  {
+    nurbs_curve->Destroy();
+    rc = nurbs_curve;
+  }
+  else
+  {
+    rc = ON_NurbsCurve::New();
+  }
+
+  if (ON_Internal_InterpolateCurve(degree, point_count, points, bCentripetal, *rc))
+    return rc;
+
+  if (rc == nurbs_curve)
+    rc->Destroy();
+  else
+    delete rc;
+
+  return nullptr;
+}
+
 bool ON_NurbsCurve::Create(
         int dim,      // dimension (>= 1)
         bool is_rat,  // true to make a rational NURBS

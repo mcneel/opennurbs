@@ -148,6 +148,9 @@ int ON_wString::ScanBufferVargs(
   if (nullptr == buffer || nullptr == format)
     return -1;
   
+  // RH-98190: args is a va_list, so these must be the v-variants of swscanf, as in
+  // ON_String::ScanBufferVargs and the Windows branch. Passing a va_list to the
+  // variadic swscanf / swscanf_l is undefined behavior and crashed on Linux.
 #if defined(ON_RUNTIME_WIN)
   if (nullptr == args)
     return -1;
@@ -155,11 +158,11 @@ int ON_wString::ScanBufferVargs(
 #elif defined(ON_RUNTIME_APPLE)
   if (nullptr == args)
     return -1;
-  return swscanf_l(buffer, _c_locale, format, args);
+  return vswscanf_l(buffer, _c_locale, format, args);
 #elif defined(ON_RUNTIME_ANDROID) || defined(ON_RUNTIME_LINUX) || defined(ON_RUNTIME_WASM)
-  return swscanf(buffer, format, args);
+  return vswscanf(buffer, format, args);
 #else
-  return swscanf(buffer, format, args);
+  return vswscanf(buffer, format, args);
 #endif
 }
 

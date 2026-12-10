@@ -310,39 +310,51 @@ std::string ON_UTF_WideChar_to_std_string(
   switch(sizeof(wchar_t))
   {
   case sizeof(char):
-    str = ON_UTF8_to_std_string(
-      bTestByteOrder,
-      (const char*)sInputUTF,
-      sInputUTF_count,
-      error_status,
-      error_mask,
-      error_code_point,
-      (const char**)&sEndElement
-      );
+    {
+      const char* sEnd = (const char*)sInputUTF;
+      str = ON_UTF8_to_std_string(
+        bTestByteOrder,
+        (const char*)sInputUTF,
+        sInputUTF_count,
+        error_status,
+        error_mask,
+        error_code_point,
+        &sEnd
+        );
+      sEndElement = (const wchar_t*)sEnd;
+    }
     break;
 
   case sizeof(ON__UINT16):
-    str = ON_UTF16_to_std_string(
-      bTestByteOrder,
-      (const ON__UINT16*)sInputUTF,
-      sInputUTF_count,
-      error_status,
-      error_mask,
-      error_code_point,
-      (const ON__UINT16**)&sEndElement
-      );
+    {
+      const ON__UINT16* sEnd = (const ON__UINT16*)sInputUTF;
+      str = ON_UTF16_to_std_string(
+        bTestByteOrder,
+        (const ON__UINT16*)sInputUTF,
+        sInputUTF_count,
+        error_status,
+        error_mask,
+        error_code_point,
+        &sEnd
+        );
+      sEndElement = (const wchar_t*)sEnd;
+    }
     break;
 
   case sizeof(ON__UINT32):
-    str = ON_UTF32_to_std_string(
-      bTestByteOrder,
-      (const ON__UINT32*)sInputUTF,
-      sInputUTF_count,
-      error_status,
-      error_mask,
-      error_code_point,
-      (const ON__UINT32**)&sEndElement
-      );
+    {
+      const ON__UINT32* sEnd = (const ON__UINT32*)sInputUTF;
+      str = ON_UTF32_to_std_string(
+        bTestByteOrder,
+        (const ON__UINT32*)sInputUTF,
+        sInputUTF_count,
+        error_status,
+        error_mask,
+        error_code_point,
+        &sEnd
+        );
+      sEndElement = (const wchar_t*)sEnd;
+    }
     break;
 
   default:
@@ -656,39 +668,51 @@ std::wstring ON_UTF_WideChar_to_std_wstring(
   switch(sizeof(wchar_t))
   {
   case sizeof(char):
-    str = ON_UTF8_to_std_wstring(
-      bTestByteOrder,
-      (const char*)sInputUTF,
-      sInputUTF_count,
-      error_status,
-      error_mask,
-      error_code_point,
-      (const char**)&sEndElement
-      );
+    {
+      const char* sEnd = (const char*)sInputUTF;
+      str = ON_UTF8_to_std_wstring(
+        bTestByteOrder,
+        (const char*)sInputUTF,
+        sInputUTF_count,
+        error_status,
+        error_mask,
+        error_code_point,
+        &sEnd
+        );
+      sEndElement = (const wchar_t*)sEnd;
+    }
     break;
 
   case sizeof(ON__UINT16):
-    str = ON_UTF16_to_std_wstring(
-      bTestByteOrder,
-      (const ON__UINT16*)sInputUTF,
-      sInputUTF_count,
-      error_status,
-      error_mask,
-      error_code_point,
-      (const ON__UINT16**)&sEndElement
-      );
+    {
+      const ON__UINT16* sEnd = (const ON__UINT16*)sInputUTF;
+      str = ON_UTF16_to_std_wstring(
+        bTestByteOrder,
+        (const ON__UINT16*)sInputUTF,
+        sInputUTF_count,
+        error_status,
+        error_mask,
+        error_code_point,
+        &sEnd
+        );
+      sEndElement = (const wchar_t*)sEnd;
+    }
     break;
 
   case sizeof(ON__UINT32):
-    str = ON_UTF32_to_std_wstring(
-      bTestByteOrder,
-      (const ON__UINT32*)sInputUTF,
-      sInputUTF_count,
-      error_status,
-      error_mask,
-      error_code_point,
-      (const ON__UINT32**)&sEndElement
-      );
+    {
+      const ON__UINT32* sEnd = (const ON__UINT32*)sInputUTF;
+      str = ON_UTF32_to_std_wstring(
+        bTestByteOrder,
+        (const ON__UINT32*)sInputUTF,
+        sInputUTF_count,
+        error_status,
+        error_mask,
+        error_code_point,
+        &sEnd
+        );
+      sEndElement = (const wchar_t*)sEnd;
+    }
     break;
 
   default:

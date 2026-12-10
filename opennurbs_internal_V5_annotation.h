@@ -2109,6 +2109,15 @@ public:
   bool GetArrowHeadTip( ON_2dPoint& arrowhead_tip ) const;
 };
 
+// December 8, 2026 - Tim
+// Fix for https://mcneel.myjetbrains.com/youtrack/issue/RH-44032
+// Copy plug-in user data (user strings etc.) from an archived
+// V2/V5 annotation to its V6 replacement. Skips the obsolete V5 helper classes.
+void ON_Internal_CopyObsoleteAnnotationUserData(
+  const ON_Object& obsolete_annotation,
+  ON_Object* V6_annotation
+);
+
 #endif
 
 #endif

@@ -2056,6 +2056,7 @@ void ON_Object::DestroyRuntimeCache( bool bDelete )
 {
 }
 
+
 void ON_Curve::DestroyRuntimeCache( bool bDelete )
 {
 }

@@ -23,6 +23,24 @@ size_t ON_MemoryPageSize();
 
 
 /*
+Description:
+  Register a memory error handler. When onmalloc(), oncalloc() or onrealloc() fails, the
+  registered handler is called with 0. If the handler returns 0, the allocation function
+  returns nullptr. A handler may log or exit; it must not throw, because these functions
+  have C linkage.
+  When an allocation fails, the ON_SimpleArray<> and ON_ClassArray<> templates leave the
+  array unchanged and throw std::bad_alloc (abort when C++ exceptions are disabled).
+Parameters:
+  handler - [in]
+    The handler to call, or nullptr for none.
+Returns:
+  The previously registered handler (nullptr = none).
+*/
+typedef int (*ON_memory_error_handler)(int);
+ON_DECL
+ON_memory_error_handler ON_memory_error_register_handler( ON_memory_error_handler );
+
+/*
 Allocate memory that is intentionally never returned
 should not be considered a memory leak. Typically this is
 for an application workspace.

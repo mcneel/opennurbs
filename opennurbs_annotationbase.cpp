@@ -1133,6 +1133,25 @@ void ON_Annotation::SetText(const ON_TextRunArray& runs) const
   if (m_text->TextRuns(true) == &runs)
     return;
   m_text->CreateFromRuns(runs);
+
+  // Runs handed to a dimension are its authored text. When they hold the "<>"
+  // placeholder, ON_Dimension::UpdateDimensionText recognizes them by it and
+  // makes them the dimension template. Without the placeholder nothing tells
+  // them from displayed runs later, so make them the template now; otherwise
+  // the next update rebuilds the text from the user text string and drops what
+  // a string does not carry (super/subscript, bold, color, ...). RH-100749
+  const ON_Dimension* dim = ON_Dimension::Cast(this);
+  if (nullptr != dim)
+  {
+    const wchar_t* user_text = dim->UserText();
+    if (nullptr != user_text && 0 != user_text[0] && nullptr == wcsstr(user_text, L"<>"))
+    {
+      m_text->SetDimensionTemplate(runs);
+      // The runs were made for the current dim style, whatever the previous
+      // template was made for. The next update records it.
+      m_text->SetDimensionTemplateBaseline(nullptr, 0.0);
+    }
+  }
 }
 
 void ON_Annotation::ClearText() const
@@ -3557,7 +3576,25 @@ bool ON_Annotation::SetAnnotationFont(const ON_Font* font, const ON_DimStyle* pa
   {
     parent_style = &ON_DimStyle::DimStyleOrDefault(parent_style);
     const ON_DimStyle& effective_style = DimensionStyle(*parent_style);
-    text->SetDimStyleTextPositionPropertiesHash(effective_style.TextPositionPropertiesHash());
+    const ON_SHA1_Hash style_hash = effective_style.TextPositionPropertiesHash();
+
+    // 23-Nov-2026 Dale Fugier, https://mcneel.myjetbrains.com/youtrack/issue/RH-100596
+    const ON::AnnotationType type = Type();
+    if (text->DimStyleTextPositionPropertiesHash() != style_hash &&
+        (type == ON::AnnotationType::Text || type == ON::AnnotationType::Leader))
+    {
+      ON_TextRunArray* runs = text->TextRuns(true);
+      if (nullptr != runs)
+      {
+        runs->SetApplyKerning(effective_style.UseKerning());
+        runs->SetLineSpaceScale(effective_style.LineSpaceScale());
+      }
+      const double text_height = effective_style.TextHeight();
+      if (text_height > 0.0)
+        text->Internal_SetRunTextHeight(text_height);
+    }
+
+    text->SetDimStyleTextPositionPropertiesHash(style_hash);
   }
 
   return true;
